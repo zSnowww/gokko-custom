@@ -40,7 +40,7 @@ done
 
 if [[ "$DO_LINT" -eq 1 ]] && command -v qmllint >/dev/null 2>&1; then
     echo "Running qmllint..."
-    qmllint "$ROOT/upstream/MacDock.qml" "$ROOT/upstream/ResizeKnob.qml" "$ROOT/Scene.qml" "$ROOT/upstream/MacGlyph.qml" "$ROOT/upstream/SpotEmojiPanel.qml" "$ROOT/upstream/SpotAppsPanel.qml"
+    qmllint "$ROOT/upstream/MacDock.qml" "$ROOT/upstream/ResizeKnob.qml" "$ROOT/Scene.qml" "$ROOT/upstream/MacGlyph.qml" "$ROOT/upstream/SpotEmojiPanel.qml" "$ROOT/upstream/SpotAppsPanel.qml" "$ROOT/lockscreen/macos-tahoe/Main.qml"
     # Filter the known upstream IpcHandler `void` signature warning in MacBar/GokkoSpotlight
     for f in "$ROOT/upstream/MacBar.qml" "$ROOT/upstream/GokkoSpotlight.qml" "$ROOT/LauncherMain.qml"; do
         if qmllint "$f" 2>&1 \
@@ -207,6 +207,15 @@ update_index(launcher_index_path, {"view": launcher_view_rel})
 PY
 
     echo "Installed custom Gokko ($VERSION) -> $VIEW_DIR + $LAUNCHER_DIR"
+fi
+
+if [[ -d "$ROOT/lockscreen/macos-tahoe" ]]; then
+    QYLOCK_THEME_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/qylock/themes/macos-tahoe"
+    QYLOCK_CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/qylock"
+    mkdir -p "$QYLOCK_THEME_DIR" "$QYLOCK_CFG_DIR"
+    rsync -a --delete "$ROOT/lockscreen/macos-tahoe/" "$QYLOCK_THEME_DIR/"
+    printf 'macos-tahoe\n' > "$QYLOCK_CFG_DIR/theme"
+    echo "Installed lockscreen theme -> $QYLOCK_THEME_DIR (active: macos-tahoe)"
 fi
 
 if [[ "$DO_RELOAD" -eq 1 ]] && command -v ryoku-shell >/dev/null 2>&1; then

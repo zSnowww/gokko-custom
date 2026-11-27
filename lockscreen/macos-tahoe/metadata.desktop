@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=macOS Tahoe
+Description=1:1 macOS Sequoia / Tahoe Lock Screen replica with Liquid Glass clock, live wallpaper & media controls
+Author=zsnow
+License=MIT
+Type=sddm-theme
+Version=1.0.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6
