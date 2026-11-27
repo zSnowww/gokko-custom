@@ -123,6 +123,27 @@ def decode_continuity_07(raw):
     }
 
 
+def replace_previous_instance():
+    """Terminate any lingering podble.py from a prior shell reload."""
+    pid_path = os.path.expanduser("~/.cache/macshell/podble.pid")
+    os.makedirs(os.path.dirname(pid_path), exist_ok=True)
+    me = os.getpid()
+    try:
+        with open(pid_path, "r", encoding="utf-8") as f:
+            old_pid = int(f.read().strip() or "0")
+        if old_pid > 1 and old_pid != me:
+            with open(f"/proc/{old_pid}/cmdline", "rb") as cf:
+                if b"podble.py" in cf.read():
+                    os.kill(old_pid, signal.SIGTERM)
+    except Exception:
+        pass
+    try:
+        with open(pid_path, "w", encoding="utf-8") as f:
+            f.write(f"{me}\n")
+    except Exception:
+        pass
+
+
 def main():
     # Exit cleanly when parent shell (Quickshell) reloads or exits
     try:
@@ -130,6 +151,7 @@ def main():
         libc.prctl(1, signal.SIGTERM)
     except Exception:
         pass
+    replace_previous_instance()
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     loop = GLib.MainLoop()

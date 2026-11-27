@@ -278,6 +278,9 @@ Scope {
     readonly property bool gaming: gamingMode || gamingAutoActive
     property bool ccMigGame: false            // one-time: add the Game Mode tile to an existing Control Center layout
     property bool ccMigPods: false            // one-time: add the AirPods tile to an existing Control Center layout
+    property bool ccMigAirdrop: false         // one-time: add the AirDrop (LocalSend) tile to Control Center
+    property bool airdropEnabled: true        // keep AirDrop (localsend-cli) background receiver active
+    property var airdropTrusted: []           // auto-accept transfers from trusted device aliases
     property bool barGlass: true              // the bar strip itself is Liquid Glass (needs barStyle "liquid")
     property real barBgOpacity: 0.10          // fill of the separate "macbarbg" layer (0 = layer hidden). Must stay above the layerrule's ignore_alpha (0.05) for Hyprland to blur it
     property bool glassRealtime: false        // live-capture every window all the time; off by default now that popovers refract a screen snapshot       // keep every window capture live all the time (no wallpaper-first delay when a popover opens)
@@ -335,7 +338,7 @@ Scope {
         "barStyle", "barGlass", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
-        "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotSave", "screenshotClipboard", "screenshotNotify", "ccControls", "ccPos", "ccSizes", "ccMigRec", "ccMigPods", "podsCacheLeft", "podsCacheRight", "podsCacheCase", "podsCacheAt", "podsAutoPopup", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
+        "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotSave", "screenshotClipboard", "screenshotNotify", "ccControls", "ccPos", "ccSizes", "ccMigRec", "ccMigPods", "ccMigAirdrop", "airdropEnabled", "airdropTrusted", "podsCacheLeft", "podsCacheRight", "podsCacheCase", "podsCacheAt", "podsAutoPopup", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
         "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark",
         "notifDnd", "dnd", "keepAwake",
         "kbRepeatRate", "kbRepeatDelay", "mouseSens", "mouseNatural", "tpNatural", "tpTap", "tpDwt", "tpScroll"]
@@ -373,6 +376,7 @@ Scope {
         { id: "wifi",       label: I18n.tr("Wi-Fi"),            glyph: "wifi",       w: 2, h: 1, sizes: ccBtnSizes },
         { id: "bluetooth",  label: I18n.tr("Bluetooth"),        glyph: "bluetooth",  w: 2, h: 1, sizes: ccBtnSizes },
         { id: "airpods",    label: I18n.tr("AirPods"),          glyph: "airpods",    w: 2, h: 1, sizes: ccBtnSizes },
+        { id: "airdrop",    label: I18n.tr("AirDrop"),          glyph: "airdrop",    w: 2, h: 1, sizes: ccBtnSizes },
         { id: "airplane",   label: I18n.tr("Airplane Mode"),    glyph: "airplane",   w: 1, h: 1, sizes: ccBtnSizes },
         { id: "focus",      label: I18n.tr("Focus"),            glyph: "moon",       w: 2, h: 1, sizes: ccBtnSizes },
         { id: "nightshift", label: I18n.tr("Night Shift"),      glyph: "nightshift", w: 1, h: 1, sizes: ccBtnSizes },
@@ -384,7 +388,7 @@ Scope {
         { id: "display",    label: I18n.tr("Display"),          glyph: "sun",        w: 4, h: 1, sizes: [[2, 1], [4, 1]] },
         { id: "sound",      label: I18n.tr("Sound"),            glyph: "speaker",    w: 4, h: 1, sizes: [[2, 1], [4, 1]] }
     ]
-    readonly property var ccDefault: ["wifi", "nowplaying", "bluetooth", "airpods", "airplane", "focus", "record", "nightshift", "keepawake", "display", "sound"]
+    readonly property var ccDefault: ["wifi", "nowplaying", "bluetooth", "airpods", "airdrop", "airplane", "focus", "record", "nightshift", "keepawake", "display", "sound"]
     function ccDef(id) {
         for (var i = 0; i < ccCatalog.length; i++) {
             var b = ccCatalog[i];
@@ -810,6 +814,12 @@ Scope {
             } else if (k === "bluetooth") {
                 poly([5, 5.5, 13, 12.5, 9, 16, 9, 2, 13, 5.5, 5, 12.5], false);
                 if (flag) line(2.5, 2.5, 15.5, 15.5);
+            } else if (k === "airdrop") {
+                var gap = PI * 0.28;
+                ctx.beginPath(); ctx.arc(9, 9.6, 6.8, PI * 0.5 + gap, PI * 2.5 - gap, false); ctx.stroke();
+                ctx.beginPath(); ctx.arc(9, 9.6, 4.4, PI * 0.5 + gap * 1.05, PI * 2.5 - gap * 1.05, false); ctx.stroke();
+                ctx.beginPath(); ctx.arc(9, 9.6, 2.1, PI * 0.5 + gap * 1.15, PI * 2.5 - gap * 1.15, false); ctx.stroke();
+                circ(9, 9.6, 1.0); ctx.fill();
             } else if (k === "airplane") {
                 line(9, 1.8, 9, 16.2);
                 poly([2, 10.5, 9, 7, 16, 10.5], false);
@@ -1413,7 +1423,9 @@ Scope {
         required property var gx
         property bool on: false
         property string onTint: ""
+        property bool splitIconClick: false
         signal clicked()
+        signal iconClicked()
         readonly property bool hovered: tile.hovered
         readonly property bool whole: on && width <= 110
         readonly property color fg: whole ? Qt.rgba(0.07, 0.07, 0.09, 1) : t.fg
@@ -1444,13 +1456,15 @@ Scope {
 
         CCBtn {
             id: btnIcon
-            plain: true
+            plain: !btn.splitIconClick || btn.isSmall
             t: btn.t; gx: btn.gx
             d: btn.isBig ? 44 : 40
             x: btn.isSmall ? (btn.width - width) / 2 : 12
             y: btn.isBig ? 12 : (btn.height - height) / 2
             kind: btn.kind; level: btn.level
             on: btn.on; onTint: btn.onTint
+            z: btn.splitIconClick && !btn.isSmall ? 3 : 0
+            onClicked: if (btn.splitIconClick && !btn.isSmall) btn.iconClicked();
         }
         Column {
             visible: !btn.isSmall
@@ -1806,9 +1820,10 @@ Scope {
         property real nowMs: 0
         property bool showClose: false
         property bool showTime: false
+        property bool compactShot: false
         signal closeClicked()
         width: parent ? parent.width : 340
-        height: Math.max(74, textCol.height + 30)
+        height: compactShot ? 58 : Math.max(74, textCol.height + 30)
 
         readonly property string agoText: {
             var m = Math.floor((nb.nowMs - nb.stamp) / 60000);
@@ -1816,12 +1831,22 @@ Scope {
         }
 
         Item {
-            x: 14; y: 15; width: 44; height: 44
+            x: nb.compactShot ? 10 : 14
+            y: nb.compactShot ? 9 : 15
+            width: nb.compactShot ? 40 : 44
+            height: nb.compactShot ? 40 : 44
             Rectangle {
-                anchors.fill: parent; radius: 10
+                id: nthumbMask
+                anchors.fill: parent
+                radius: nb.compactShot ? 9 : 10
+                visible: false
+                layer.enabled: true
+            }
+            Rectangle {
+                anchors.fill: parent; radius: nb.compactShot ? 9 : 10
                 visible: nimg.status !== Image.Ready
                 color: nb.t.accent
-                Glyph { anchors.centerIn: parent; width: 24; height: 24; kind: "bell"; color: "white" }
+                Glyph { anchors.centerIn: parent; width: nb.compactShot ? 20 : 24; height: nb.compactShot ? 20 : 24; kind: nb.compactShot ? "photo" : "bell"; color: "white" }
             }
             Image {
                 id: nimg
@@ -1829,8 +1854,16 @@ Scope {
                 visible: status === Image.Ready
                 source: nb.icon
                 sourceSize.width: 96; sourceSize.height: 96
-                fillMode: Image.PreserveAspectFit
+                fillMode: nb.compactShot ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                 asynchronous: true; smooth: true
+                layer.enabled: nb.compactShot && status === Image.Ready
+                layer.smooth: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: nthumbMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                }
             }
         }
         Column {
@@ -1846,14 +1879,15 @@ Scope {
                 function onSummaryChanged() { refocusAnim.restart(); }
                 function onBodyChanged() { refocusAnim.restart(); }
             }
-            x: 70; y: 14
-            width: parent.width - 70 - 44
+            x: nb.compactShot ? 60 : 70
+            y: nb.compactShot ? Math.max(8, Math.round((nb.height - height) / 2)) : 14
+            width: parent.width - (nb.compactShot ? 60 : 70) - 42
             spacing: 1
             Text {
                 width: parent.width
                 text: nb.urgency === 2 ? I18n.tr("TIME SENSITIVE") : nb.app
                 horizontalAlignment: /[\u0590-\u08ff]/.test(text) ? Text.AlignRight : Text.AlignLeft
-                visible: text !== ""
+                visible: !nb.compactShot && text !== ""
                 color: nb.urgency === 2 ? nb.t.fg2 : nb.t.fg
                 font.family: root.fontForWeight(Font.DemiBold, nb.t.fam); font.pixelSize: nb.urgency === 2 ? 12 : 14
                 font.weight: Font.DemiBold
@@ -1866,17 +1900,19 @@ Scope {
                 horizontalAlignment: /[\u0590-\u08ff]/.test(text) ? Text.AlignRight : Text.AlignLeft
                 visible: text !== ""
                 color: nb.t.fg
-                font.family: root.fontForWeight(Font.Bold, nb.t.fam); font.pixelSize: 14; font.weight: Font.Bold
-                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                font.family: root.fontForWeight(Font.Bold, nb.t.fam); font.pixelSize: nb.compactShot ? 13 : 14; font.weight: Font.Bold
+                wrapMode: nb.compactShot ? Text.NoWrap : Text.Wrap; maximumLineCount: nb.compactShot ? 1 : 2; elide: Text.ElideRight
             }
             Text {
                 width: parent.width
-                text: nb.body
+                text: nb.compactShot ? root.shotDisplaySub(nb.body) : nb.body
                 horizontalAlignment: /[\u0590-\u08ff]/.test(text) ? Text.AlignRight : Text.AlignLeft
                 visible: text !== ""
-                color: nb.t.fg
-                font.family: root.fontForWeight(Font.Normal, nb.t.fam); font.pixelSize: 13
-                wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+                color: nb.compactShot ? nb.t.fg2 : nb.t.fg
+                font.family: root.fontForWeight(Font.Normal, nb.t.fam); font.pixelSize: nb.compactShot ? 11.5 : 13
+                wrapMode: nb.compactShot ? Text.NoWrap : Text.Wrap
+                maximumLineCount: nb.compactShot ? 1 : 3
+                elide: nb.compactShot ? Text.ElideMiddle : Text.ElideRight
             }
         }
         Text {
@@ -1889,13 +1925,15 @@ Scope {
         }
         Rectangle {
             id: xbtn
-            visible: nb.showClose
-            anchors.right: parent.right; anchors.rightMargin: 10
-            y: 10
-            width: 22; height: 22; radius: 11
+            z: 5
+            visible: nb.showClose || nb.compactShot
+            anchors.right: parent.right; anchors.rightMargin: nb.compactShot ? 10 : 10
+            y: nb.compactShot ? Math.round((parent.height - height) / 2) : 10
+            width: 24; height: 24; radius: 12
             color: xma.containsMouse ? nb.t.btnHover : nb.t.btnOff
-            Glyph { anchors.centerIn: parent; width: 12; height: 12; kind: "close"; color: nb.t.fg }
-            MouseArea { id: xma; anchors.fill: parent; hoverEnabled: true; onClicked: nb.closeClicked() }
+            opacity: (nb.showClose || xma.containsMouse) ? 1 : 0.72
+            Glyph { anchors.centerIn: parent; width: 11; height: 11; kind: "close"; color: nb.t.fg }
+            MouseArea { id: xma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nb.closeClicked() }
         }
     }
 
@@ -2346,6 +2384,43 @@ Scope {
             var k = playerKey(cur);
             if (k !== "" && k !== lastPlayerDbus) Qt.callLater(function () { root.lastPlayerDbus = k; });
         }
+    }
+    // macOS: clicking the Now Playing artwork brings the app that is playing to the front
+    // (its window if it has one, MPRIS Raise otherwise, or launches its desktop entry)
+    function playerKeys(pl) {
+        var out = [];
+        function add(v) { v = String(v || "").toLowerCase().trim(); if (v !== "" && out.indexOf(v) < 0) out.push(v); }
+        add(pl.desktopEntry);
+        add(String(pl.desktopEntry || "").replace(/\.desktop$/, "").split(".").pop());
+        add(pl.identity);
+        add(String(pl.identity || "").split(" ").pop());
+        add(String(pl.dbusName || "").replace(/^org\.mpris\.MediaPlayer2\./, "").replace(/\.instance.*$/, "").replace(/\.instance_.*$/, ""));
+        return out;
+    }
+    function raisePlayer(pl) {
+        if (!pl) return false;
+        var keys = playerKeys(pl), ts = macWm.toplevels.values, best = null;
+        for (var i = 0; i < ts.length && !best; i++) {
+            var app = String(ts[i].appId || "").toLowerCase();
+            if (app === "") continue;
+            for (var k = 0; k < keys.length; k++) {
+                if (app === keys[k] || app.split(".").pop() === keys[k]) { best = ts[i]; break; }
+            }
+        }
+        for (var j = 0; j < ts.length && !best; j++) {
+            var a2 = String(ts[j].appId || "").toLowerCase();
+            if (a2 === "") continue;
+            for (var q = 0; q < keys.length; q++)
+                if (keys[q].length >= 4 && (a2.indexOf(keys[q]) >= 0 || keys[q].indexOf(a2) >= 0)) { best = ts[j]; break; }
+        }
+        if (best && best.address) { macWm.focusWindow(best.address); return true; }
+        if (pl.canRaise) { try { pl.raise(); return true; } catch (e) { } }
+        if (pl.desktopEntry) {
+            var ent = null;
+            try { ent = DesktopEntries.byId(pl.desktopEntry); } catch (e2) { ent = null; }
+            if (ent) { ent.execute(); return true; }
+        }
+        return false;
     }
     function mediaToggle(pl) {
         if (!pl) return;
@@ -3148,6 +3223,429 @@ Scope {
         root.podsName = n;
         runPodCmd(["rename", n]);
     }
+
+    // ═════════════ AIRDROP (LOCALSEND HEADLESS + MODAL + TRUST) ═════════════
+    property bool airdropOn: false
+    property bool airdropBusy: false
+    property bool airdropScanning: false
+    property bool airdropSending: false
+    signal airdropUiRequest(string screenName)
+    property string airdropSendTarget: ""
+    property string airdropAlias: "LocalSend"
+    property var airdropLiveDevices: []
+    property var airdropScanDevices: []
+    readonly property var airdropDevices: {
+        var map = {}, out = [];
+        var src = (airdropLiveDevices || []).concat(airdropScanDevices || []);
+        for (var i = 0; i < src.length; i++) {
+            var d = src[i];
+            if (!d || !d.ip) continue;
+            if (!map[d.ip]) { map[d.ip] = d; out.push(d); }
+        }
+        return out;
+    }
+    property var airdropIncoming: null
+    property var airdropPendingFiles: []
+    property double _lastAirdropQueueTs: 0
+    property bool _airdropResumeAfterSend: false
+    property var _queuedSendFiles: []
+    property string _queuedSendIp: ""
+    property string _queuedSendAlias: ""
+    property string _pendingPickIp: ""
+    property string _pendingPickAlias: ""
+    readonly property string airdropBridgeScript: decodeURIComponent(Qt.resolvedUrl("airdrop-bridge.py").toString().replace("file://", ""))
+    readonly property string airdropScanScript: decodeURIComponent(Qt.resolvedUrl("airdrop-scan.py").toString().replace("file://", ""))
+    readonly property string airdropQueuePath: (Quickshell.env("HOME") || "/tmp") + "/.cache/macshell/airdrop-queue.json"
+    readonly property string airdropDownloadDir: (Quickshell.env("HOME") || "/tmp") + "/Downloads"
+
+    function isAirdropTrusted(alias) {
+        if (!alias) return false;
+        var a = String(alias).trim().toLowerCase();
+        var list = Array.isArray(airdropTrusted) ? airdropTrusted : [];
+        for (var i = 0; i < list.length; i++) {
+            if (String(list[i]).trim().toLowerCase() === a) return true;
+        }
+        return false;
+    }
+
+    function addAirdropTrust(alias) {
+        var clean = String(alias || "").trim();
+        if (!clean || isAirdropTrusted(clean)) return;
+        var list = Array.isArray(airdropTrusted) ? airdropTrusted.slice() : [];
+        list.push(clean);
+        airdropTrusted = list;
+        saveTimer.restart();
+    }
+
+    function removeAirdropTrust(alias) {
+        var a = String(alias || "").trim().toLowerCase();
+        var list = Array.isArray(airdropTrusted) ? airdropTrusted : [];
+        airdropTrusted = list.filter(function (x) { return String(x).trim().toLowerCase() !== a; });
+        saveTimer.restart();
+    }
+
+    function upsertAirdropLiveDevice(dev) {
+        if (!dev || !dev.ip) return;
+        var list = Array.isArray(airdropLiveDevices) ? airdropLiveDevices.slice() : [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].ip === dev.ip) {
+                list[i] = dev;
+                airdropLiveDevices = list;
+                return;
+            }
+        }
+        list.push(dev);
+        airdropLiveDevices = list;
+    }
+
+    Process {
+        id: airdropAliasProc
+        command: [
+            "python3", "-c",
+            "import json, pathlib, socket; p=pathlib.Path.home()/'.local/share/org.localsend.localsend_app/shared_preferences.json'; d=json.loads(p.read_text()) if p.exists() else {}; print((d.get('flutter.ls_alias') or socket.gethostname()).strip())"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var a = text.trim();
+                if (a.length > 0) root.airdropAlias = a;
+            }
+        }
+    }
+
+    Process {
+        id: airdropDaemonProc
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                var s = line.trim();
+                if (!s) return;
+                try {
+                    var ev = JSON.parse(s);
+                    switch (ev.event) {
+                    case "ready":
+                        root.airdropOn = true;
+                        root.airdropBusy = false;
+                        if (airdropDaemonProc.running) airdropDaemonProc.write("devices\n");
+                        break;
+                    case "device":
+                        root.upsertAirdropLiveDevice({
+                            alias: ev.alias || ev.ip,
+                            ip: ev.ip,
+                            port: ev.port || 53317,
+                            model: ev.model || "LocalSend"
+                        });
+                        break;
+                    case "incoming":
+                        airdropSavedHideT.stop();
+                        if (root.isAirdropTrusted(ev.sender)) {
+                            if (airdropDaemonProc.running) airdropDaemonProc.write("y\n");
+                        } else {
+                            root.airdropIncoming = {
+                                kind: "files",
+                                sender: ev.sender || "Unknown Device",
+                                files: ev.files || [],
+                                fileCount: ev.fileCount || 1,
+                                totalSizeDisplay: ev.totalSizeDisplay || ""
+                            };
+                        }
+                        break;
+                    case "text":
+                        airdropSavedHideT.stop();
+                        root.airdropIncoming = {
+                            kind: "text",
+                            sender: ev.sender || "Unknown Device",
+                            text: String(ev.text || "")
+                        };
+                        break;
+                    case "saved":
+                        root.airdropIncoming = {
+                            kind: "saved",
+                            sender: ev.sender || "Received",
+                            fileCount: ev.fileCount || 1,
+                            sizeDisplay: ev.sizeDisplay || "",
+                            outputDir: ev.outputDir || root.airdropDownloadDir,
+                            paths: ev.paths || [],
+                            names: ev.names || []
+                        };
+                        airdropSavedHideT.restart();
+                        break;
+                    case "cancelled":
+                        if (root.airdropIncoming && root.airdropIncoming.sender === ev.sender)
+                            root.airdropIncoming = null;
+                        break;
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: (code, status) => {
+            root.airdropOn = false;
+            root.airdropBusy = false;
+            if (root.airdropEnabled && !root.airdropSending && !root.launcherOnly)
+                airdropRestartT.restart();
+        }
+        Component.onDestruction: running = false
+    }
+
+    Timer {
+        id: airdropRestartT
+        interval: 1500
+        onTriggered: if (root.airdropEnabled && !root.airdropSending && !airdropDaemonProc.running) root.startAirdropDaemon()
+    }
+
+    Timer {
+        id: airdropSavedHideT
+        interval: 7500
+        onTriggered: if (root.airdropIncoming && root.airdropIncoming.kind === "saved") root.airdropIncoming = null
+    }
+
+    Process {
+        id: airdropSendProc
+        stdout: SplitParser {
+            onRead: line => {
+                var s = line.trim();
+                if (!s) return;
+                try {
+                    var ev = JSON.parse(s);
+                    if (ev.event === "done") {
+                        Quickshell.execDetached([
+                            "notify-send", "-a", "AirDrop",
+                            "AirDrop \u00B7 Sent to " + (root.airdropSendTarget || ev.sender || "Device"),
+                            (ev.fileCount || 1) + " file(s)" + (ev.sizeDisplay ? (" (" + ev.sizeDisplay + ")") : "")
+                        ]);
+                    } else if (ev.event === "error") {
+                        Quickshell.execDetached([
+                            "notify-send", "-a", "AirDrop",
+                            "AirDrop Send Failed",
+                            String(ev.message || "Transfer failed")
+                        ]);
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: {
+            root.airdropSending = false;
+            root.airdropSendTarget = "";
+            if (root._airdropResumeAfterSend || root.airdropEnabled) {
+                root._airdropResumeAfterSend = false;
+                airdropRestartT.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: airdropSendDelayT
+        interval: 480
+        onTriggered: {
+            if (!root._queuedSendFiles || root._queuedSendFiles.length === 0) {
+                root.airdropSending = false;
+                return;
+            }
+            var cmd = ["python3", root.airdropBridgeScript, "send", "--target", root._queuedSendIp, "--alias", root.airdropAlias];
+            for (var i = 0; i < root._queuedSendFiles.length; i++) cmd.push(root._queuedSendFiles[i]);
+            root._queuedSendFiles = [];
+            airdropSendProc.command = cmd;
+            airdropSendProc.running = true;
+        }
+    }
+
+    Process {
+        id: airdropScanProc
+        property var foundList: []
+        stdout: SplitParser {
+            onRead: line => {
+                var s = line.trim();
+                if (!s) return;
+                try {
+                    var dev = JSON.parse(s);
+                    if (dev && dev.ip) {
+                        var arr = airdropScanProc.foundList.slice();
+                        var exists = false;
+                        for (var i = 0; i < arr.length; i++) {
+                            if (arr[i].ip === dev.ip) { exists = true; break; }
+                        }
+                        if (!exists) {
+                            arr.push(dev);
+                            airdropScanProc.foundList = arr;
+                            root.airdropScanDevices = arr;
+                        }
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: root.airdropScanning = false
+    }
+
+    Process {
+        id: airdropPickProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = text.split("\n").map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 0; });
+                if (lines.length === 0) return;
+                if (root._pendingPickIp !== "") {
+                    var tip = root._pendingPickIp, tal = root._pendingPickAlias;
+                    root._pendingPickIp = ""; root._pendingPickAlias = "";
+                    root.sendFilesToAirdropTarget(tip, tal, lines);
+                } else {
+                    root.airdropPendingFiles = lines;
+                    root.scanAirdrop();
+                    root.airdropUiRequest("");
+                }
+            }
+        }
+    }
+
+    FileView {
+        id: airdropQueueFile
+        path: root.airdropQueuePath
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.consumeAirdropQueue(text())
+        onTextChanged: root.consumeAirdropQueue(text())
+    }
+
+    function consumeAirdropQueue(raw) {
+        if (root.launcherOnly || !raw || !raw.trim()) return;
+        try {
+            var q = JSON.parse(raw);
+            var ts = Number(q.ts || 0);
+            if (!q.files || !Array.isArray(q.files) || q.files.length === 0) return;
+            if (ts > 0 && ts <= root._lastAirdropQueueTs) return;
+            root._lastAirdropQueueTs = ts || Date.now();
+            root.airdropPendingFiles = q.files;
+            if (!airdropAliasProc.running) airdropAliasProc.running = true;
+            root.scanAirdrop();
+            root.airdropUiRequest(String(q.screen || ""));
+            Quickshell.execDetached(["sh", "-c", "printf '{}' > \"$1\"", "sh", root.airdropQueuePath]);
+        } catch (e) {}
+    }
+
+    function startAirdropDaemon() {
+        if (root.launcherOnly || root.airdropSending || airdropDaemonProc.running) return;
+        root.airdropBusy = true;
+        if (!airdropAliasProc.running) airdropAliasProc.running = true;
+        airdropDaemonProc.command = [
+            "sh", "-c",
+            "mkdir -p \"$(dirname \"$3\")\"; [ -e \"$3\" ] || printf '{}' > \"$3\"; " +
+            "pkill -f '(/|^)localsend(_app|-cli)?([[:space:]]|$)' >/dev/null 2>&1 || true; sleep 0.25; exec python3 \"$1\" receive --output \"$2\"",
+            "sh", root.airdropBridgeScript, root.airdropDownloadDir, root.airdropQueuePath
+        ];
+        airdropDaemonProc.running = true;
+    }
+
+    function stopAirdropDaemon() {
+        root.airdropBusy = true;
+        root.airdropIncoming = null;
+        if (airdropDaemonProc.running) airdropDaemonProc.running = false;
+        Quickshell.execDetached(["sh", "-c", "pkill -f '(/|^)localsend(_app|-cli)?([[:space:]]|$)' >/dev/null 2>&1 || true"]);
+        root.airdropOn = false;
+        root.airdropBusy = false;
+    }
+
+    function refreshAirdrop() {
+        if (!airdropAliasProc.running) airdropAliasProc.running = true;
+        if (airdropDaemonProc.running) {
+            root.airdropOn = true;
+            airdropDaemonProc.write("devices\n");
+        } else if (root.airdropEnabled && !root.airdropSending) {
+            startAirdropDaemon();
+        }
+    }
+
+    function toggleAirdrop() {
+        if (airdropBusy) return;
+        airdropEnabled = !airdropEnabled;
+        saveTimer.restart();
+        if (airdropEnabled) startAirdropDaemon();
+        else stopAirdropDaemon();
+    }
+
+    function acceptAirdrop(trustToo) {
+        if (!root.airdropIncoming) return;
+        var sender = root.airdropIncoming.sender;
+        var kind = root.airdropIncoming.kind;
+        var txt = root.airdropIncoming.text || "";
+        if (trustToo && sender) addAirdropTrust(sender);
+        if (kind === "text") {
+            Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy", "sh", txt]);
+            Quickshell.execDetached(["notify-send", "-a", "AirDrop", "AirDrop \u00B7 " + sender, "Text copied to clipboard"]);
+        } else if (kind === "files" && airdropDaemonProc.running) {
+            airdropDaemonProc.write(trustToo ? "p\n" : "y\n");
+        }
+        root.airdropIncoming = null;
+    }
+
+    function openAirdropTextLink() {
+        if (!root.airdropIncoming || root.airdropIncoming.kind !== "text") return;
+        var url = String(root.airdropIncoming.text || "").trim();
+        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy", "sh", url]);
+        if (/^https?:\/\//i.test(url)) Quickshell.execDetached(["xdg-open", url]);
+        root.airdropIncoming = null;
+    }
+
+    function revealAirdropSaved() {
+        if (!root.airdropIncoming || root.airdropIncoming.kind !== "saved") return;
+        airdropSavedHideT.stop();
+        var paths = root.airdropIncoming.paths || [];
+        var outDir = root.airdropIncoming.outputDir || root.airdropDownloadDir;
+        if (paths.length > 0) {
+            Quickshell.execDetached(["nautilus", "--select", paths[0]]);
+        } else {
+            Quickshell.execDetached(["nautilus", outDir]);
+        }
+        root.airdropIncoming = null;
+    }
+
+    function declineAirdrop() {
+        airdropSavedHideT.stop();
+        if (root.airdropIncoming && root.airdropIncoming.kind === "files" && airdropDaemonProc.running)
+            airdropDaemonProc.write("n\n");
+        root.airdropIncoming = null;
+    }
+
+    function scanAirdrop() {
+        if (airdropDaemonProc.running) airdropDaemonProc.write("devices\n");
+        if (airdropScanProc.running) airdropScanProc.running = false;
+        airdropScanProc.foundList = [];
+        airdropScanDevices = [];
+        airdropScanning = true;
+        airdropScanProc.command = ["python3", airdropScanScript];
+        airdropScanProc.running = true;
+    }
+
+    function sendFilesToAirdropTarget(targetIp, targetAlias, files) {
+        if (!files || files.length === 0 || !targetIp || root.airdropSending) return;
+        root.airdropSending = true;
+        root.airdropSendTarget = targetAlias || targetIp;
+        root.airdropPendingFiles = [];
+        root._queuedSendIp = targetIp;
+        root._queuedSendAlias = targetAlias || targetIp;
+        root._queuedSendFiles = files.slice();
+        root._airdropResumeAfterSend = root.airdropEnabled;
+        if (airdropDaemonProc.running) airdropDaemonProc.running = false;
+        Quickshell.execDetached(["sh", "-c", "pkill -f '(/|^)localsend(_app|-cli)?([[:space:]]|$)' >/dev/null 2>&1 || true"]);
+        airdropSendDelayT.restart();
+    }
+
+    function openLocalsendApp() {
+        root.airdropEnabled = false;
+        stopAirdropDaemon();
+        Quickshell.execDetached(["sh", "-c", "sleep 0.35; nohup localsend >/dev/null 2>&1 </dev/null &"]);
+    }
+
+    function pickAndSendAirdrop(targetIp, targetAlias) {
+        if (airdropPickProc.running) return;
+        root._pendingPickIp = targetIp || "";
+        root._pendingPickAlias = targetAlias || "";
+        airdropPickProc.command = [
+            "sh", "-c",
+            "if command -v zenity >/dev/null 2>&1; then " +
+            "  zenity --file-selection --multiple --separator='\n' --title='AirDrop \u2014 Select Files to Send' 2>/dev/null; " +
+            "elif command -v kdialog >/dev/null 2>&1; then " +
+            "  kdialog --getopenfilename \"$HOME\" --multiple --separate-output 2>/dev/null; " +
+            "fi"
+        ];
+        airdropPickProc.running = true;
+    }
     function showPodsPopup() {
         runPodCmd(["popup"]);
     }
@@ -3204,6 +3702,7 @@ Scope {
         onExited: (code, status) => {
             if (code !== 0) root.podsDaemonUp = false;
         }
+        Component.onDestruction: running = false
     }
     Process {
         id: podBleProc
@@ -3212,6 +3711,7 @@ Scope {
         stdout: SplitParser {
             onRead: line => root.parsePodBleLine(line)
         }
+        Component.onDestruction: running = false
     }
     Process {
         id: podStatusProc
@@ -4237,7 +4737,7 @@ Scope {
         u[e.id] = (u[e.id] || 0) + 1;
         appUsage = u;
         saveTimer.restart();
-        e.execute();
+        macWm.launchEntry(e, null);
     }
     function appRunner(e) { return function () { launchApp(e); }; }
     function appItems(q, limit) {
@@ -4255,6 +4755,9 @@ Scope {
             { title: root.keepAwake ? I18n.tr("Turn Off Keep Awake") : I18n.tr("Turn On Keep Awake"), kw: "caffeine sleep inhibit awake", sub: I18n.tr("Power"), glyph: "coffee", run: function () { root.keepAwake = !root.keepAwake; root.saveTimer.restart(); } },
             { title: root.wifiOn ? I18n.tr("Turn Off Wi-Fi") : I18n.tr("Turn On Wi-Fi"), kw: "network wireless internet wifi", sub: I18n.tr("Network"), glyph: "wifi", run: function () { root.toggleWifi(); } },
             { title: root.btOn ? I18n.tr("Turn Off Bluetooth") : I18n.tr("Turn On Bluetooth"), kw: "bluetooth devices wireless", sub: I18n.tr("Bluetooth"), glyph: "bluetooth", run: function () { root.toggleBt(); } },
+            { title: I18n.tr("Send Files via AirDrop (LocalSend)\u2026"), kw: "airdrop localsend share send files transfer", sub: I18n.tr("AirDrop"), glyph: "airdrop", run: function () { root.pickAndSendAirdrop("", ""); } },
+            { title: root.airdropOn ? I18n.tr("Turn Off AirDrop (LocalSend)") : I18n.tr("Turn On AirDrop (LocalSend)"), kw: "airdrop localsend receive toggle", sub: I18n.tr("AirDrop"), glyph: "airdrop", run: function () { root.toggleAirdrop(); } },
+            { title: I18n.tr("Open LocalSend"), kw: "airdrop localsend share", sub: I18n.tr("AirDrop"), glyph: "airdrop", run: function () { root.openLocalsendApp(); } },
             { title: root.muted ? I18n.tr("Unmute Audio") : I18n.tr("Mute Audio"), kw: "sound volume speaker mute", sub: I18n.tr("Sound"), glyph: "speaker", run: function () { root.toggleMute(); } },
             { title: I18n.tr("Energy Mode: Low Power"), kw: "battery power saver profile", sub: I18n.tr("Battery"), glyph: "bolt", run: function () { root.setPowerProfile("power-saver"); } },
             { title: I18n.tr("Energy Mode: Automatic"), kw: "battery balanced power profile", sub: I18n.tr("Battery"), glyph: "bolt", run: function () { root.setPowerProfile("balanced"); } },
@@ -4715,7 +5218,7 @@ Scope {
         "  mkdir -p \"$d\" && mv -f \"$tmp\" \"$n\" && f=\"$n\"",
         "fi",
         "[ \"$cl\" = 1 ] && wl-copy --type image/png < \"$f\"",
-        "if [ \"$nt\" = 1 ]; then if [ \"$f\" = \"$tmp\" ]; then notify-send -a macbar 'Screenshot copied' 'Copied to the clipboard'; else notify-send -a macbar 'Screenshot saved' \"$f\"; fi; fi",
+        "if [ \"$nt\" = 1 ]; then if [ \"$f\" = \"$tmp\" ]; then notify-send -a macbar 'Screenshot copied' 'Copied to the clipboard'; else notify-send -a macbar -i \"$f\" 'Screenshot saved' \"$f\"; fi; fi",
         "[ \"$f\" = \"$tmp\" ] && rm -f \"$tmp\"",
         "true"
     ].join("\n")
@@ -5160,11 +5663,24 @@ Scope {
                 }
                 saveTimer.restart();
             }
+            if (!root.ccMigAirdrop) {
+                root.ccMigAirdrop = true;
+                var cad = root.ccControls.slice();
+                if (cad.indexOf("airdrop") < 0) {
+                    var ai = cad.indexOf("airpods");
+                    if (ai < 0) ai = cad.indexOf("bluetooth");
+                    cad.splice(ai >= 0 ? ai + 1 : cad.length, 0, "airdrop");
+                    var frozenAd = root.ccFreeze(root.ccLayout(root.ccControls, 0));
+                    if (root.ccLayout(cad, 0, frozenAd).rows <= root.ccMaxRows) root.ccControls = cad;
+                }
+                saveTimer.restart();
+            }
             root.settingsReady = true;
             inputApplyT.restart();
             if (root.barStyle === "liquid") root.startGlass();
+            if (!root.launcherOnly && root.airdropEnabled) root.startAirdropDaemon();
         }
-        onLoadFailed: { root.ccMigRec = true; root.ccMigPods = true; root.settingsReady = true; if (root.barStyle === "liquid") root.startGlass(); }
+        onLoadFailed: { root.ccMigRec = true; root.ccMigPods = true; root.ccMigAirdrop = true; root.settingsReady = true; if (root.barStyle === "liquid") root.startGlass(); if (!root.launcherOnly && root.airdropEnabled) root.startAirdropDaemon(); }
     }
 
     // ═════════════ LIQUID GLASS BACKEND (same pipeline as macdock) ═════════════
@@ -5314,6 +5830,8 @@ Scope {
     Component.onCompleted: {
         syncAppKeys();
         Quickshell.execDetached(["mkdir", "-p", configDir]);
+        if (!root.launcherOnly)
+            Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\"; [ -e \"$1\" ] || printf '{}' > \"$1\"", "sh", root.airdropQueuePath]);
         wallpaperColorTimer.start();
         refreshWifi();
         refreshKeyboardLayout();
@@ -5383,20 +5901,59 @@ Scope {
         try { if (n.hints && (n.hints["sound-file"] || n.hints["sound-name"])) return false; } catch (e) {}
         return systemNotifApps.indexOf(app) >= 0;
     }
+    function isScreenshotNotif(app, summary) {
+        var a = String(app || "").toLowerCase();
+        var s = String(summary || "").toLowerCase();
+        return (a === "ryoku" || a === "macbar" || a === "ryoshot" || a === "screenshot")
+            && (s.indexOf("screenshot") >= 0 || s.indexOf("captura") >= 0);
+    }
+    function shotDisplaySub(body) {
+        var b = String(body || "").trim();
+        if (b === "") return I18n.tr("Copied to clipboard");
+        if (b.charAt(0) === "/") {
+            var slash = b.lastIndexOf("/");
+            if (slash >= 0 && slash + 1 < b.length) return b.substring(slash + 1);
+        }
+        return b;
+    }
     function notifReceive(n) {
         n.tracked = true;
+        var sum = n.summary || "";
+        var appN = n.appName || "";
+        // ryoshot's Copy & Save sends "Screenshot saved" followed immediately by "Screenshot copied to clipboard".
+        // Merge them into one discreet toast instead of stacking two banners in the corner.
+        if (root.isScreenshotNotif(appN, sum) && /copied/i.test(sum) && notifToasts.count > 0) {
+            var now = Date.now();
+            for (var ti = 0; ti < notifToasts.count; ti++) {
+                var prev = notifToasts.get(ti);
+                if (root.isScreenshotNotif(prev.app, prev.summary) && /saved/i.test(prev.summary) && (now - prev.time) < 2500) {
+                    notifToasts.setProperty(ti, "summary", I18n.tr("Screenshot saved & copied"));
+                    var hi = notifIndex(notifHist, prev.nid);
+                    if (hi >= 0) notifHist.setProperty(hi, "summary", I18n.tr("Screenshot saved & copied"));
+                    try { n.dismiss(); } catch (e) {}
+                    return;
+                }
+            }
+        }
         var id = ++root.notifSeq;
         root.notifRefs[id] = n;
         var ic = "";
         if (n.image && n.image !== "") ic = n.image;
-        else if (n.appIcon && n.appIcon !== "") ic = Quickshell.iconPath(n.appIcon, true);
+        else if (n.appIcon && n.appIcon !== "") {
+            var ai = String(n.appIcon);
+            ic = (ai.charAt(0) === "/") ? ("file://" + ai) : (ai.indexOf("file:") === 0 ? ai : Quickshell.iconPath(ai, true));
+        }
         var urg = 1;
         if (n.urgency === NotificationUrgency.Critical) urg = 2;
         else if (n.urgency === NotificationUrgency.Low) urg = 0;
+        var rawEt = Number(n.expireTimeout);
+        var timeoutMs = (isFinite(rawEt) && rawEt > 0)
+            ? Math.min(30000, Math.round(rawEt < 120 ? rawEt * 1000 : rawEt))
+            : 0;
         var rec = {
-            nid: id, app: n.appName || "", summary: n.summary || "", body: n.body || "",
+            nid: id, app: appN, summary: sum, body: n.body || "",
             icon: ic || "", urgency: urg, time: Date.now(),
-            timeout: n.expireTimeout > 0 ? Math.round(n.expireTimeout * 1000) : 0
+            timeout: timeoutMs
         };
         notifHist.insert(0, rec);
         while (notifHist.count > 60) {
@@ -5404,9 +5961,10 @@ Scope {
             notifHist.remove(notifHist.count - 1);
             delete root.notifRefs[old];
         }
-        if ((!root.notifDnd || urg === 2) && !root.notifOpen) {
-            // the screenshot has its own shutter sound
-            if (root.isSystemNotif(n) && !(rec.app === "macbar" && rec.summary.indexOf("Screenshot") === 0)) root.playSound("glass", 0.7);
+        var isShot = root.isScreenshotNotif(appN, sum);
+        if ((!root.notifDnd || urg === 2 || isShot) && !root.notifOpen) {
+            // the screenshot has its own shutter sound; stay silent during Do Not Disturb
+            if (!root.notifDnd && root.isSystemNotif(n) && !(rec.app === "macbar" && rec.summary.indexOf("Screenshot") === 0)) root.playSound("glass", 0.7);
             notifToasts.insert(0, rec);
             while (notifToasts.count > 4) notifToasts.remove(notifToasts.count - 1);
         }
@@ -5483,11 +6041,17 @@ Scope {
     }
     function notifActivate(id) {
         var n = root.notifRefs[id];
+        var invoked = false;
         if (n) {
             try {
                 for (var i = 0; i < n.actions.length; i++)
-                    if (n.actions[i].identifier === "default") { n.actions[i].invoke(); break; }
+                    if (n.actions[i].identifier === "default") { n.actions[i].invoke(); invoked = true; break; }
             } catch (e) {}
+            if (!invoked && root.isScreenshotNotif(n.appName, n.summary)) {
+                var bodyPath = String(n.body || "").trim();
+                if (bodyPath.charAt(0) === "/")
+                    Quickshell.execDetached(["xdg-open", bodyPath]);
+            }
         }
         notifToastRemove(id);
     }
@@ -6044,7 +6608,11 @@ Scope {
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.keyboardFocus: (((ui.pop === "wifi" || (ui.pop === "cc" && ui.ccPage === "wifi")) && ui.wifiPrompt !== "") || (ui.pop === "cc" && ui.ccPage === "airpods" && ui.podsRenaming)) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            mask: Region { item: maskItem; Region { item: toastMask } }
+            mask: Region {
+                Region { item: maskItem }
+                Region { item: toastMask }
+                Region { item: airdropModalMask }
+            }
 
             Item {
                 id: ui
@@ -6104,6 +6672,12 @@ Scope {
                         if (!ui.toastScreen || !root.ccEnabled) return;
                         ui.pop = (open && ui.pop !== "cc") ? "cc" : "";
                     }
+                    function onAirdropUiRequest(screenName) {
+                        var match = screenName ? (barGeo.sname === screenName) : ui.toastScreen;
+                        if (!match || !root.ccEnabled) return;
+                        ui.ccPage = "airdrop";
+                        ui.pop = "cc";
+                    }
                 }
                 readonly property bool toastsShown: toastScreen && notifToasts.count > 0
                 // notifications arriving with no panel open: measure what's behind the banners
@@ -6130,6 +6704,11 @@ Scope {
                     interval: 4000; repeat: true
                     running: ui.pop === "bt" || (ui.pop === "cc" && ui.ccPage === "bt")
                     onTriggered: root.scanBt()
+                }
+                Timer {
+                    interval: 5000; repeat: true
+                    running: ui.pop === "cc" && ui.ccPage === "airdrop" && root.airdropOn
+                    onTriggered: if (airdropDaemonProc.running) airdropDaemonProc.write("devices\n")
                 }
 
                 // Spotlight state
@@ -7577,6 +8156,224 @@ Scope {
                     }
                 }
 
+                // ═════════ AirDrop discrete Liquid Glass incoming modal ═════════
+                Item {
+                    id: airdropModalMask
+                    x: airdropModal.x; y: airdropModal.y
+                    width: (!root.launcherOnly && ui.toastScreen && root.airdropIncoming !== null) ? airdropModal.width : 0
+                    height: (!root.launcherOnly && ui.toastScreen && root.airdropIncoming !== null) ? airdropModal.height : 0
+                }
+                Item {
+                    id: airdropModal
+                    z: 20
+                    width: 344
+                    x: ui.width - width - 12
+                    y: root.barHeight + 10
+                    readonly property bool shown: !root.launcherOnly && ui.toastScreen && root.airdropIncoming !== null
+                    height: shown ? adModalCol.height + 28 : 0
+                    visible: opacity > 0.01
+                    opacity: shown ? 1 : 0
+                    scale: shown ? 1 : 0.94
+                    transformOrigin: Item.TopRight
+                    Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+
+                    LGlass {
+                        anchors.fill: parent
+                        backdrop: ui.glassSrc
+                        shaderUrl: root.glassShaderUrl
+                        liquid: root.liquidActive
+                        dark: root.effDark
+                        bx: airdropModal.x; by: airdropModal.y
+                        cornerR: 22
+                        tint: root.glassOpacity
+                        thickness: 22
+                        strength: 0.85 * root.glassLiquid
+                        rim: root.glassRim
+                        grain: root.glassGrain
+                        blur: 38
+                        debug: root.glassDebug
+                        rimTint: 1
+                        ringW: 0
+                        shadowAmt: 0.42
+                    }
+                    MacParts.MenuBorder {
+                        z: 2
+                        anchors.fill: parent
+                        cornerR: 22
+                        dark: root.effDark
+                        tint: root.menuBorderColor
+                        amount: 1
+                    }
+
+                    Column {
+                        id: adModalCol
+                        z: 3
+                        x: 14; y: 14
+                        width: parent.width - 28
+                        spacing: 10
+                        readonly property string mode: (root.airdropIncoming && root.airdropIncoming.kind) || "files"
+                        readonly property bool textIsUrl: mode === "text" && /^https?:\/\/\S+$/i.test(String((root.airdropIncoming && root.airdropIncoming.text) || "").trim())
+                        readonly property bool showThirdBtn: mode === "files" || textIsUrl || (mode === "text" && !root.isAirdropTrusted(root.airdropIncoming && root.airdropIncoming.sender))
+
+                        HoverHandler {
+                            onHoveredChanged: {
+                                if (adModalCol.mode !== "saved") return;
+                                if (hovered) airdropSavedHideT.stop();
+                                else airdropSavedHideT.restart();
+                            }
+                        }
+
+                        Item {
+                            width: parent.width
+                            height: adHeadRow.implicitHeight
+                            Row {
+                                id: adHeadRow
+                                width: parent.width
+                                spacing: 10
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 36; height: 36; radius: 18
+                                    color: adModalCol.mode === "saved" ? "#30D158" : "#007AFF"
+                                    Glyph {
+                                        anchors.centerIn: parent; width: 18; height: 18
+                                        kind: adModalCol.mode === "saved" ? "check" : "airdrop"
+                                        color: "white"
+                                    }
+                                }
+                                Column {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 46
+                                    spacing: 1
+                                    Text {
+                                        width: parent.width; elide: Text.ElideRight
+                                        text: adModalCol.mode === "saved"
+                                            ? (I18n.tr("Saved to Downloads") + " \u00B7 " + ((root.airdropIncoming && root.airdropIncoming.sender) || ""))
+                                            : (I18n.tr("AirDrop") + " \u00B7 " + ((root.airdropIncoming && root.airdropIncoming.sender) || ""))
+                                        color: root.effDark ? "#FFFFFF" : "#111111"
+                                        font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 13; font.weight: Font.DemiBold
+                                    }
+                                    Text {
+                                        width: parent.width; elide: Text.ElideRight
+                                        text: {
+                                            var inc = root.airdropIncoming;
+                                            if (!inc) return "";
+                                            if (inc.kind === "saved") {
+                                                var n = inc.fileCount || 1;
+                                                var s = inc.sizeDisplay ? (" \u00B7 " + inc.sizeDisplay) : "";
+                                                return n + (n === 1 ? I18n.tr(" file received") : I18n.tr(" files received")) + s + I18n.tr(" \u00B7 Click to reveal");
+                                            }
+                                            if (inc.kind === "text") return I18n.tr("Sent plain text");
+                                            var fc = inc.fileCount || 1;
+                                            var sz = inc.totalSizeDisplay ? (" \u00B7 " + inc.totalSizeDisplay) : "";
+                                            return I18n.tr("Wants to send ") + fc + (fc === 1 ? I18n.tr(" file") : I18n.tr(" files")) + sz;
+                                        }
+                                        color: root.effDark ? Qt.rgba(1, 1, 1, 0.72) : Qt.rgba(0, 0, 0, 0.65)
+                                        font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                                    }
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: adModalCol.mode === "saved"
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: root.revealAirdropSaved()
+                            }
+                        }
+
+                        // Preview of incoming files, plain text, or saved file name(s)
+                        Rectangle {
+                            width: parent.width
+                            height: adPrevTxt.implicitHeight + 12
+                            radius: 10
+                            color: root.effDark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
+                            Text {
+                                id: adPrevTxt
+                                x: 10; y: 6
+                                width: parent.width - 20
+                                maximumLineCount: adModalCol.mode === "text" ? 6 : 3
+                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
+                                text: {
+                                    var inc = root.airdropIncoming;
+                                    if (!inc) return "";
+                                    if (inc.kind === "text") return inc.text || "";
+                                    if (inc.kind === "saved") {
+                                        var ns = inc.names || [];
+                                        if (ns.length > 0) return ns.slice(0, 3).join("\n") + (ns.length > 3 ? ("\n+" + (ns.length - 3) + " more") : "");
+                                        return inc.outputDir || "~/Downloads";
+                                    }
+                                    var fs = inc.files || [];
+                                    var names = [];
+                                    for (var i = 0; i < fs.length && i < 3; i++) names.push(fs[i].name + (fs[i].sizeDisplay ? (" (" + fs[i].sizeDisplay + ")") : ""));
+                                    if ((inc.fileCount || 0) > names.length) names.push("+" + ((inc.fileCount || 0) - names.length) + " more");
+                                    return names.join("\n");
+                                }
+                                color: root.effDark ? Qt.rgba(1, 1, 1, 0.88) : Qt.rgba(0, 0, 0, 0.82)
+                                font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: adModalCol.mode === "saved"
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: root.revealAirdropSaved()
+                            }
+                        }
+
+                        // macOS action buttons (adapts cleanly for files, plain text, and saved toast)
+                        Row {
+                            width: parent.width
+                            spacing: 6
+                            Rectangle {
+                                width: adModalCol.mode === "saved" ? 96 : (adModalCol.showThirdBtn ? 82 : (parent.width - 6) / 2)
+                                height: 28; radius: 14
+                                color: adDecMa.containsMouse
+                                    ? (root.effDark ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.14))
+                                    : (root.effDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: adModalCol.mode === "saved" ? I18n.tr("Dismiss") : (adModalCol.mode === "text" ? I18n.tr("Ignore") : I18n.tr("Decline"))
+                                    color: root.effDark ? "#FFFFFF" : "#111111"
+                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 12; font.weight: Font.Medium
+                                }
+                                MouseArea { id: adDecMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.declineAirdrop() }
+                            }
+                            Rectangle {
+                                width: adModalCol.mode === "saved" ? (parent.width - 96 - 6) : (adModalCol.showThirdBtn ? 86 : (parent.width - 6) / 2)
+                                height: 28; radius: 14
+                                color: adAccMa.containsMouse ? Qt.lighter("#007AFF", 1.1) : "#007AFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: adModalCol.mode === "saved"
+                                        ? I18n.tr("Show in Files")
+                                        : (adModalCol.mode === "text" ? I18n.tr("Copy") : I18n.tr("Accept"))
+                                    color: "white"
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 12; font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    id: adAccMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: adModalCol.mode === "saved" ? root.revealAirdropSaved() : root.acceptAirdrop(false)
+                                }
+                            }
+                            Rectangle {
+                                visible: adModalCol.showThirdBtn
+                                width: parent.width - 82 - 86 - 12; height: 28; radius: 14
+                                color: adTrMa.containsMouse ? Qt.lighter("#30D158", 1.08) : Qt.rgba(0.19, 0.82, 0.35, 0.88)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: adModalCol.textIsUrl ? I18n.tr("Open Link") : I18n.tr("Always Trust")
+                                    color: "white"
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    id: adTrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: adModalCol.textIsUrl ? root.openAirdropTextLink() : root.acceptAirdrop(true)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // ═════════ notification popups (top right, under the bar) ═════════
                 Item {
                     id: toastMask
@@ -7587,12 +8384,20 @@ Scope {
                 Item {
                     id: toastArea
                     z: 12
-                    width: 364
+                    readonly property bool onlyShotToasts: {
+                        if (notifToasts.count === 0) return false;
+                        for (var i = 0; i < notifToasts.count; i++) {
+                            var r = notifToasts.get(i);
+                            if (!root.isScreenshotNotif(r.app, r.summary)) return false;
+                        }
+                        return true;
+                    }
+                    width: onlyShotToasts ? 276 : 364
                     x: ui.width - width - 10
                     // a menu / popover open where the notifications are: they slide down below it, and back up after
                     readonly property real popBottom: {
-                        if (ui.pop === "" || ui.pop === "spot") return 0;
-                        var items = [menuPop, cc, cal, wifiPop, volPop, kbPop], b = 0;
+                        var items = [menuPop, cc, cal, wifiPop, volPop, kbPop, airdropModal], b = 0;
+                        if (ui.pop === "" || ui.pop === "spot") items = [airdropModal];
                         for (var i = 0; i < items.length; i++) {
                             var it = items[i];
                             if (!it || !it.visible) continue;
@@ -7601,7 +8406,7 @@ Scope {
                         return b;
                     }
                     y: popBottom > 0 ? popBottom + 12 : root.barHeight + 8
-                    Behavior on y { NumberAnimation { duration: 770; easing.type: Easing.OutQuint } }
+                    Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
                     height: toastCol.height
                     visible: !root.launcherOnly && ui.toastsShown && root.notificationsEnabled
                     Column {
@@ -7609,7 +8414,7 @@ Scope {
                         width: parent.width
                         spacing: 10
                         // the rest of the stack glides to its new place instead of jumping
-                        move: Transition { NumberAnimation { properties: "y"; duration: 770; easing.type: Easing.OutQuint } }
+                        move: Transition { NumberAnimation { properties: "y"; duration: 420; easing.type: Easing.OutQuint } }
                         Repeater {
                             model: notifToasts
                             delegate: Item {
@@ -7624,10 +8429,11 @@ Scope {
                                 required property int timeout
                                 property bool shown: false
                                 property bool leaving: false
-                                readonly property int life: timeout > 0 ? timeout : (urgency === 2 ? 10000 : 6000)
+                                readonly property bool isShot: root.isScreenshotNotif(toast.app, toast.summary)
+                                readonly property int life: isShot ? 2600 : (timeout > 0 ? timeout : (urgency === 2 ? 9000 : 4500))
                                 // t: 0 = a small pill at the right edge (off to the side), 1 = the full card in place
                                 property real t: (shown && !leaving) ? 1 : 0
-                                Behavior on t { NumberAnimation { duration: 770; easing.type: toast.leaving ? Easing.OutCubic : Easing.OutQuint } }
+                                Behavior on t { NumberAnimation { duration: toast.leaving ? 240 : (toast.isShot ? 340 : 560); easing.type: toast.leaving ? Easing.OutCubic : Easing.OutQuint } }
                                 readonly property real tc: Math.max(0, Math.min(1, t))
                                 width: toastCol.width
                                 // the slot grows with the card, so the stack below makes room smoothly
@@ -7654,10 +8460,10 @@ Scope {
                                         handOff.restart();
                                     }
                                 }
-                                Timer { interval: 790; id: goneTimer; onTriggered: root.notifToastRemove(toast.nid) }
+                                Timer { interval: 260; id: goneTimer; onTriggered: root.notifToastRemove(toast.nid) }
                                 Timer {
                                     interval: toast.life
-                                    running: toast.shown && !toast.leaving && !thov.hovered
+                                    running: toast.shown && !toast.leaving && (!thov.hovered || toast.isShot)
                                     onTriggered: toast.dismiss()
                                 }
                                 HoverHandler { id: thov }
@@ -7674,7 +8480,7 @@ Scope {
                                     liquid: root.liquidActive
                                     dark: root.effDark
                                     bx: toastArea.x + toast.x + tslab.x; by: toastArea.y + toast.y
-                                    cornerR: Math.min(24 + (1 - toast.tc) * 40, height / 2)
+                                    cornerR: Math.min((toast.isShot ? 18 : 24) + (1 - toast.tc) * 36, height / 2)
                                     tint: root.glassOpacity
                                     thickness: 22
                                     strength: 0.7 * root.glassLiquid
@@ -7690,14 +8496,23 @@ Scope {
                                 MacParts.MenuBorder {
                                     z: 2
                                     anchors.fill: tslab
-                                    cornerR: Math.min(24 + (1 - toast.tc) * 40, height / 2)
+                                    cornerR: Math.min((toast.isShot ? 18 : 24) + (1 - toast.tc) * 36, height / 2)
                                     dark: root.effDark
                                     tint: root.menuBorderColor
                                     amount: 0.5
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: { root.notifActivate(toast.nid); toast.dismiss(); }
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
+                                            toast.dismiss();
+                                        } else {
+                                            root.notifActivate(toast.nid);
+                                            toast.dismiss();
+                                        }
+                                    }
                                 }
                                 // the slab reveals the content (clip), and inside it the content comes into focus. The blur sits on an
                                 // inner layer with room to spread (auto padding), so it is soft all round instead of a cut-off smear,
@@ -7719,7 +8534,8 @@ Scope {
                                     width: toast.width
                                     app: toast.app; summary: toast.summary; body: toast.body; icon: toast.icon
                                     urgency: toast.urgency; stamp: toast.time; nowMs: clock.date.getTime()
-                                    showClose: thov.hovered
+                                    compactShot: toast.isShot
+                                    showClose: thov.hovered || toast.isShot
                                     onCloseClicked: toast.dismiss()
                                 }
                                 }
@@ -9425,7 +10241,7 @@ Scope {
                     id: cc
                     z: 10
                     width: 300
-                    height: ui.ccPage === "" ? ccCol.height : (ui.ccPage === "wifi" ? ccWifiPage.height : (ui.ccPage === "bt" ? ccBtPage.height : (ui.ccPage === "airpods" ? ccAirPodsPage.height : ccSoundPage.height)))
+                    height: ui.ccPage === "" ? ccCol.height : (ui.ccPage === "wifi" ? ccWifiPage.height : (ui.ccPage === "bt" ? ccBtPage.height : (ui.ccPage === "airpods" ? ccAirPodsPage.height : (ui.ccPage === "airdrop" ? ccAirdropPage.height : (ui.ccPage === "media" ? ccMediaPage.height : ccSoundPage.height)))))
                     x: Math.max(8, ui.width - width - 10)
                     y: root.barHeight + 6
                     // opening (ColorOS 17): the panel springs out from the Control Center button, overshoots a little and
@@ -9460,7 +10276,7 @@ Scope {
                     // the panel itself never moves above the bar (the menu bar is transparent, so anything that did would
                     // show straight through it). The motion lives in the controls: they slide up into place inside it.
                     onOpeningChanged: if (opening) openSeq++
-                    onVisibleChanged: if (visible) { root.refreshWifi(); root.refreshBt(); root.refreshBrightness(); root.refreshPods(); }
+                    onVisibleChanged: if (visible) { root.refreshWifi(); root.refreshBt(); root.refreshBrightness(); root.refreshPods(); root.refreshAirdrop(); }
 
                     // Swallow right-clicks inside the Control Center background (so click-away doesn't close it) and open ccCtx
                     MouseArea {
@@ -9552,6 +10368,7 @@ Scope {
                         case "wifi": return cWifi;
                         case "bluetooth": return cBt;
                         case "airpods": return cAirPods;
+                        case "airdrop": return cAirDrop;
                         case "airplane": return cAirplane;
                         case "focus": return cFocus;
                         case "nightshift": return cNight;
@@ -9758,6 +10575,33 @@ Scope {
                         }
                     }
                     Component {
+                        id: cAirDrop
+                        CCButton {
+                            t: ccPal; gx: ccg
+                            splitIconClick: true
+                            on: root.airdropOn
+                            kind: "airdrop"
+                            onTint: "#007AFF"
+                            title: I18n.tr("AirDrop")
+                            subtitle: !root.airdropOn ? I18n.tr("Receiving Off")
+                                : (root.airdropSending ? I18n.tr("Sending\u2026")
+                                   : (root.airdropTrusted.length > 0 ? (I18n.tr("Trusted") + " \u00B7 " + root.airdropTrusted.length) : I18n.tr("Everyone")))
+                            hasArrow: true
+                            onIconClicked: root.toggleAirdrop()
+                            onClicked: {
+                                if (width <= 110) { root.toggleAirdrop(); return; }
+                                root.refreshAirdrop();
+                                root.scanAirdrop();
+                                ui.ccPage = "airdrop";
+                            }
+                            onArrowClicked: {
+                                root.refreshAirdrop();
+                                root.scanAirdrop();
+                                ui.ccPage = "airdrop";
+                            }
+                        }
+                    }
+                    Component {
                         id: cAirplane
                         CCButton {
                             t: ccPal; gx: ccg
@@ -9840,6 +10684,9 @@ Scope {
                             id: np
                             t: ccPal; gx: ccg
                             readonly property var pl: root.player
+                            // macOS: a click on the module (not on its controls) expands it inside the Control Center
+                            clickable: true
+                            onClicked: ui.ccPage = "media"
                             readonly property bool wide: width > 200
                             readonly property bool compact: wide && height < 100
                             radius: compact ? 33 : (wide ? 30 : 34)
@@ -9893,6 +10740,13 @@ Scope {
                                     color: "transparent"
                                     border.width: 1
                                     border.color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
+                                }
+                                // macOS: the artwork opens the app that is playing
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !!np.pl
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: { if (root.raisePlayer(np.pl)) ui.pop = ""; }
                                 }
                             }
                             Column {
@@ -10723,6 +11577,537 @@ Scope {
                                         font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
                                     }
                                     MouseArea { id: apPopMa; anchors.fill: parent; hoverEnabled: true; onClicked: root.showPodsPopup() }
+                                }
+                            }
+                        }
+                    }
+
+                    // AirDrop / LocalSend page inside Control Center
+                    Item {
+                        id: ccAirdropPage
+                        readonly property bool shown: ui.ccPage === "airdrop"
+                        width: parent.width
+                        height: adPageCol.height + 24
+                        opacity: shown ? 1 : 0
+                        visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
+                        MacParts.CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
+                        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+                        Column {
+                            id: adPageCol
+                            x: 12; y: 12
+                            width: parent.width - 24
+                            spacing: 8
+
+                            // Header
+                            Item {
+                                width: parent.width; height: 34
+                                Item {
+                                    x: 0; width: 28; height: parent.height
+                                    Glyph { anchors.centerIn: parent; width: 12; height: 12; kind: "chevL"; color: ccPal.fg }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ui.ccPage = "" }
+                                }
+                                Column {
+                                    x: 30; anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 30 - adTogglePill.width - 8
+                                    spacing: 0
+                                    Text {
+                                        width: parent.width; elide: Text.ElideRight
+                                        text: I18n.tr("AirDrop")
+                                        color: ccPal.fg
+                                        font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 14; font.weight: Font.DemiBold
+                                    }
+                                    Text {
+                                        width: parent.width; elide: Text.ElideRight
+                                        text: root.airdropOn ? (root.airdropAlias + " \u00B7 " + I18n.tr("Everyone")) : I18n.tr("Receiving Off")
+                                        color: ccPal.fg2
+                                        font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 10
+                                    }
+                                }
+                                Rectangle {
+                                    id: adTogglePill
+                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    width: adTogTxt.implicitWidth + 18; height: 24; radius: 12
+                                    color: root.airdropOn
+                                        ? (adTogMa.containsMouse ? Qt.lighter("#007AFF", 1.1) : "#007AFF")
+                                        : (adTogMa.containsMouse ? ccPal.hover : ccPal.btnOff)
+                                    opacity: root.airdropBusy ? 0.55 : 1
+                                    Text {
+                                        id: adTogTxt
+                                        anchors.centerIn: parent
+                                        text: root.airdropOn ? I18n.tr("On") : I18n.tr("Off")
+                                        color: root.airdropOn ? "white" : ccPal.fg
+                                        font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                    }
+                                    MouseArea {
+                                        id: adTogMa; anchors.fill: parent; hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.toggleAirdrop()
+                                    }
+                                }
+                            }
+                            Rectangle { width: parent.width; height: 1; color: ccPal.sep }
+
+                            // Pending / sending status banner
+                            Rectangle {
+                                visible: root.airdropPendingFiles.length > 0 || root.airdropSending
+                                width: parent.width; height: 34; radius: 10
+                                color: Qt.rgba(0, 0.48, 1.0, 0.18)
+                                border.width: 1; border.color: Qt.rgba(0, 0.48, 1.0, 0.40)
+                                Text {
+                                    x: 10; anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - (adClearPend.visible ? 64 : 20); elide: Text.ElideRight
+                                    text: {
+                                        if (root.airdropSending)
+                                            return I18n.tr("Sending to ") + root.airdropSendTarget + "\u2026";
+                                        var pf = root.airdropPendingFiles || [];
+                                        if (pf.length === 0) return "";
+                                        var first = String(pf[0] || "");
+                                        var slash = first.lastIndexOf("/");
+                                        var base = (slash >= 0 && slash + 1 < first.length) ? first.substring(slash + 1) : first;
+                                        var extra = pf.length > 1 ? (" +" + (pf.length - 1)) : "";
+                                        return base + extra + " \u2014 " + I18n.tr("tap a device");
+                                    }
+                                    color: ccPal.fg
+                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                }
+                                Rectangle {
+                                    id: adClearPend
+                                    visible: !root.airdropSending && root.airdropPendingFiles.length > 0
+                                    anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                                    width: 44; height: 22; radius: 8
+                                    color: adClrMa.containsMouse ? ccPal.hover : ccPal.btnOff
+                                    Text { anchors.centerIn: parent; text: I18n.tr("Clear"); color: ccPal.fg; font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 10 }
+                                    MouseArea { id: adClrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.airdropPendingFiles = [] }
+                                }
+                            }
+
+                            // Primary actions: Send Files / Open LocalSend
+                            Row {
+                                width: parent.width
+                                spacing: 6
+                                Rectangle {
+                                    width: (parent.width - 6) / 2; height: 32; radius: 10
+                                    color: adSendMa.containsMouse ? Qt.lighter("#007AFF", 1.1) : "#007AFF"
+                                    Row {
+                                        anchors.centerIn: parent; spacing: 6
+                                        Glyph { anchors.verticalCenter: parent.verticalCenter; width: 13; height: 13; kind: "airdrop"; color: "white" }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: I18n.tr("Send Files\u2026")
+                                            color: "white"
+                                            font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                        }
+                                    }
+                                    MouseArea { id: adSendMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.pickAndSendAirdrop("", "") }
+                                }
+                                Rectangle {
+                                    width: (parent.width - 6) / 2; height: 32; radius: 10
+                                    color: adOpenMa.containsMouse ? ccPal.hover : ccPal.btnOff
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: I18n.tr("Open LocalSend")
+                                        color: ccPal.fg
+                                        font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                    }
+                                    MouseArea { id: adOpenMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openLocalsendApp() }
+                                }
+                            }
+
+                            // Nearby Devices Radar header
+                            Item {
+                                width: parent.width; height: 22
+                                Text {
+                                    x: 2; anchors.verticalCenter: parent.verticalCenter
+                                    text: root.airdropScanning ? I18n.tr("Scanning Nearby\u2026") : I18n.tr("Nearby Devices")
+                                    color: ccPal.fg2
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                }
+                                Item {
+                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    width: 22; height: 22
+                                    Glyph {
+                                        anchors.centerIn: parent; width: 12; height: 12; kind: "restart"
+                                        color: adRefMa.containsMouse ? ccPal.fg : ccPal.fg2
+                                        opacity: root.airdropScanning ? 0.45 : 1
+                                    }
+                                    MouseArea {
+                                        id: adRefMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.scanAirdrop()
+                                    }
+                                }
+                            }
+
+                            // Discovered devices list
+                            Column {
+                                width: parent.width
+                                spacing: 4
+                                Text {
+                                    visible: root.airdropDevices.length === 0
+                                    width: parent.width
+                                    leftPadding: 4; rightPadding: 4; topPadding: 6; bottomPadding: 8
+                                    wrapMode: Text.WordWrap
+                                    text: root.airdropScanning
+                                        ? I18n.tr("Looking for LocalSend devices on your local network\u2026")
+                                        : I18n.tr("No nearby devices found. Open LocalSend on another device or drop files on the Dock.")
+                                    color: ccPal.fg2
+                                    font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                                }
+                                Repeater {
+                                    model: root.airdropDevices
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: parent.width; height: 42; radius: 10
+                                        color: adDevMa.containsMouse ? ccPal.hover : ccPal.btnOff
+                                        Row {
+                                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                                            spacing: 10
+                                            Rectangle {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 26; height: 26; radius: 13
+                                                color: "#007AFF"
+                                                Glyph { anchors.centerIn: parent; width: 13; height: 13; kind: "airdrop"; color: "white" }
+                                            }
+                                            Column {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: parent.width - 54
+                                                spacing: 0
+                                                Text {
+                                                    width: parent.width; elide: Text.ElideRight
+                                                    text: modelData.alias || modelData.ip
+                                                    color: ccPal.fg
+                                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 12; font.weight: Font.DemiBold
+                                                }
+                                                Text {
+                                                    width: parent.width; elide: Text.ElideRight
+                                                    text: (modelData.model ? (modelData.model + " \u00B7 ") : "") + modelData.ip
+                                                    color: ccPal.fg2
+                                                    font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 10
+                                                }
+                                            }
+                                            Glyph { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; kind: "chevR"; color: ccPal.fg2 }
+                                        }
+                                        MouseArea {
+                                            id: adDevMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (root.airdropPendingFiles.length > 0)
+                                                    root.sendFilesToAirdropTarget(modelData.ip, modelData.alias || modelData.ip, root.airdropPendingFiles);
+                                                else
+                                                    root.pickAndSendAirdrop(modelData.ip, modelData.alias || modelData.ip);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Trusted auto-accept devices
+                            Column {
+                                visible: root.airdropTrusted.length > 0
+                                width: parent.width
+                                spacing: 4
+                                Rectangle { width: parent.width; height: 1; color: ccPal.sep }
+                                Text {
+                                    leftPadding: 2
+                                    text: I18n.tr("Trusted Devices (Auto-Accept)")
+                                    color: ccPal.fg2
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                }
+                                Flow {
+                                    width: parent.width
+                                    spacing: 5
+                                    Repeater {
+                                        model: root.airdropTrusted
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            width: trTxt.implicitWidth + 28; height: 22; radius: 11
+                                            color: Qt.rgba(0.19, 0.82, 0.35, 0.16)
+                                            border.width: 1; border.color: Qt.rgba(0.19, 0.82, 0.35, 0.40)
+                                            Text {
+                                                id: trTxt; x: 8; anchors.verticalCenter: parent.verticalCenter
+                                                text: modelData
+                                                color: ccPal.fg
+                                                font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                            }
+                                            Glyph {
+                                                anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                                                width: 8; height: 8; kind: "close"
+                                                color: rmTrMa.containsMouse ? ccPal.fg : ccPal.fg2
+                                            }
+                                            MouseArea {
+                                                id: rmTrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.removeAirdropTrust(modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Now Playing, expanded (macOS): big artwork (opens the app), scrubber, controls and every other media source
+                    Item {
+                        id: ccMediaPage
+                        readonly property bool shown: ui.ccPage === "media"
+                        readonly property var pl: root.player
+                        readonly property bool hasLen: !!pl && pl.lengthSupported && pl.positionSupported && pl.length > 0
+                        property bool scrubbing: false
+                        property real scrubFrac: 0
+                        readonly property real frac: scrubbing ? scrubFrac : (hasLen ? Math.max(0, Math.min(1, pl.position / pl.length)) : 0)
+                        readonly property var others: {
+                            var ps = Mpris.players.values, out = [];
+                            for (var i = 0; i < ps.length; i++) if (ps[i] && ps[i] !== pl && (ps[i].trackTitle || "") !== "") out.push(ps[i]);
+                            return out;
+                        }
+                        function fmt(sec) {
+                            var v = Math.max(0, Math.round(sec)), m = Math.floor(v / 60), r = v % 60;
+                            return m + ":" + (r < 10 ? "0" : "") + r;
+                        }
+                        width: parent.width
+                        height: mediaCol.height + 24
+                        opacity: shown ? 1 : 0
+                        visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Timer {
+                            interval: 500; repeat: true
+                            running: ccMediaPage.shown && ui.pop === "cc" && !!ccMediaPage.pl && ccMediaPage.pl.isPlaying
+                            onTriggered: { try { ccMediaPage.pl.positionChanged(); } catch (e) { } }
+                        }
+                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
+                        MacParts.CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
+                        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+                        Column {
+                            id: mediaCol
+                            x: 12; y: 12
+                            width: parent.width - 24
+                            spacing: 10
+
+                            // header: back + title + audio output
+                            Item {
+                                width: parent.width; height: 32
+                                Item {
+                                    x: 0; width: 30; height: parent.height
+                                    Glyph { anchors.centerIn: parent; width: 12; height: 12; kind: "chevL"; color: ccPal.fg }
+                                    MouseArea { anchors.fill: parent; onClicked: ui.ccPage = "" }
+                                }
+                                Text {
+                                    x: 30; anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 30 - 40; elide: Text.ElideRight
+                                    text: ccMediaPage.pl && ccMediaPage.pl.identity ? ccMediaPage.pl.identity : I18n.tr("Now Playing")
+                                    color: ccPal.fg
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 15; font.weight: Font.DemiBold
+                                }
+                                CCBtn {
+                                    t: ccPal; gx: ccg
+                                    d: 26
+                                    glass: false
+                                    anchors.right: parent.right; anchors.rightMargin: 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    kind: "speaker"
+                                    onClicked: ui.ccPage = "sound"
+                                }
+                            }
+
+                            // artwork: click opens the app
+                            Rectangle {
+                                id: bigArt
+                                width: Math.min(parent.width, 200); height: width
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                radius: 16
+                                color: ccPal.btnOff
+                                scale: bigArtMa.pressed ? 0.97 : 1
+                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+                                Glyph { visible: bigArtImg.status !== Image.Ready; anchors.centerIn: parent; width: 64; height: 64; kind: "note"; color: ccPal.fg2 }
+                                Item {
+                                    id: bigArtMask
+                                    anchors.fill: parent
+                                    visible: false
+                                    layer.enabled: true
+                                    layer.smooth: true
+                                    Rectangle { anchors.fill: parent; radius: bigArt.radius; color: "black" }
+                                }
+                                Image {
+                                    id: bigArtImg
+                                    anchors.fill: parent
+                                    source: ccMediaPage.shown && ccMediaPage.pl && ccMediaPage.pl.trackArtUrl ? ccMediaPage.pl.trackArtUrl : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    smooth: true
+                                    layer.enabled: true
+                                    layer.smooth: true
+                                    layer.effect: MultiEffect {
+                                        maskEnabled: true
+                                        maskSource: bigArtMask
+                                        maskThresholdMin: 0.5
+                                        maskSpreadAtMin: 1.0
+                                    }
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: bigArt.radius
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
+                                }
+                                MouseArea {
+                                    id: bigArtMa
+                                    anchors.fill: parent
+                                    enabled: !!ccMediaPage.pl
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: { if (root.raisePlayer(ccMediaPage.pl)) ui.pop = ""; }
+                                }
+                            }
+
+                            // title / artist / album
+                            Column {
+                                width: parent.width
+                                spacing: 1
+                                Text {
+                                    width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                    text: ccMediaPage.pl && ccMediaPage.pl.trackTitle ? ccMediaPage.pl.trackTitle : I18n.tr("Not Playing")
+                                    color: ccMediaPage.pl ? ccPal.fg : ccPal.fg2
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 14; font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    visible: text !== ""
+                                    width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                    text: {
+                                        var p = ccMediaPage.pl;
+                                        if (!p) return "";
+                                        var a = p.trackArtist || "", al = p.trackAlbum || "";
+                                        return a !== "" && al !== "" ? a + " — " + al : (a || al);
+                                    }
+                                    color: ccPal.fg2; font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 12
+                                }
+                            }
+
+                            // scrubber (drag or click to seek)
+                            Item {
+                                width: parent.width; height: 30
+                                opacity: ccMediaPage.hasLen ? 1 : 0.4
+                                Rectangle {
+                                    y: 6; width: parent.width
+                                    height: scrubMa.pressed ? 8 : 5; radius: height / 2
+                                    Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                    color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.16)
+                                    Rectangle {
+                                        width: parent.width * ccMediaPage.frac; height: parent.height; radius: parent.radius
+                                        color: ccPal.fg; opacity: 0.85
+                                    }
+                                }
+                                MouseArea {
+                                    id: scrubMa
+                                    anchors.left: parent.left; anchors.right: parent.right
+                                    y: -2; height: 20
+                                    enabled: ccMediaPage.hasLen && ccMediaPage.pl.canSeek
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    preventStealing: true
+                                    function fr(mx) { return Math.max(0, Math.min(1, mx / width)); }
+                                    onPressed: mouse => { ccMediaPage.scrubFrac = fr(mouse.x); ccMediaPage.scrubbing = true; }
+                                    onPositionChanged: mouse => { if (pressed) ccMediaPage.scrubFrac = fr(mouse.x); }
+                                    onReleased: mouse => {
+                                        ccMediaPage.scrubFrac = fr(mouse.x);
+                                        try { ccMediaPage.pl.position = ccMediaPage.scrubFrac * ccMediaPage.pl.length; } catch (e) { }
+                                        ccMediaPage.scrubbing = false;
+                                    }
+                                    onCanceled: ccMediaPage.scrubbing = false
+                                }
+                                Text {
+                                    y: 16
+                                    text: ccMediaPage.hasLen ? ccMediaPage.fmt(ccMediaPage.frac * ccMediaPage.pl.length) : "-:--"
+                                    color: ccPal.fg2; font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 10; font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    y: 16; anchors.right: parent.right
+                                    text: ccMediaPage.hasLen ? "-" + ccMediaPage.fmt(Math.max(0, ccMediaPage.pl.length * (1 - ccMediaPage.frac))) : "--:--"
+                                    color: ccPal.fg2; font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 10; font.weight: Font.DemiBold
+                                }
+                            }
+
+                            // transport
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 18
+                                opacity: ccMediaPage.pl ? 1 : 0.4
+                                Repeater {
+                                    model: ["prev", "play", "next"]
+                                    delegate: Item {
+                                        id: mbtn
+                                        required property string modelData
+                                        width: 44; height: 40
+                                        Glyph {
+                                            anchors.centerIn: parent
+                                            width: mbtn.modelData === "play" ? 36 : 30; height: width
+                                            kind: mbtn.modelData === "play" ? (ccMediaPage.pl && ccMediaPage.pl.isPlaying ? "pause" : "play") : mbtn.modelData
+                                            color: ccPal.fg
+                                            scale: mbma.pressed ? 0.88 : 1
+                                            Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutBack; easing.overshoot: 3.2 } }
+                                        }
+                                        MouseArea {
+                                            id: mbma
+                                            anchors.fill: parent
+                                            enabled: !!ccMediaPage.pl
+                                            onClicked: {
+                                                var p = ccMediaPage.pl, k = root.playerKey(p);
+                                                if (k !== "") root.lastPlayerDbus = k;
+                                                if (mbtn.modelData === "prev") p.previous();
+                                                else if (mbtn.modelData === "next") p.next();
+                                                else root.mediaToggle(p);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // other media sources (macOS lists every app / tab that has something loaded)
+                            Rectangle { visible: ccMediaPage.others.length > 0; width: parent.width; height: 1; color: ccPal.sep }
+                            Repeater {
+                                model: ccMediaPage.others
+                                delegate: Rectangle {
+                                    id: oth
+                                    required property var modelData
+                                    width: mediaCol.width; height: 48; radius: 12
+                                    color: othMa.containsMouse ? ccPal.btnOff : "transparent"
+                                    Rectangle {
+                                        id: othArt
+                                        x: 6; anchors.verticalCenter: parent.verticalCenter
+                                        width: 36; height: 36; radius: 8
+                                        color: ccPal.btnOff
+                                        clip: true
+                                        Glyph { visible: othImg.status !== Image.Ready; anchors.centerIn: parent; width: 18; height: 18; kind: "note"; color: ccPal.fg2 }
+                                        Image { id: othImg; anchors.fill: parent; source: oth.modelData.trackArtUrl || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; smooth: true }
+                                    }
+                                    Column {
+                                        x: othArt.x + othArt.width + 10; anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - x - 44
+                                        Text {
+                                            width: parent.width; elide: Text.ElideRight
+                                            text: oth.modelData.trackTitle || ""
+                                            color: ccPal.fg; font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 12; font.weight: Font.Medium
+                                        }
+                                        Text {
+                                            width: parent.width; elide: Text.ElideRight
+                                            text: (oth.modelData.identity || "") + (oth.modelData.trackArtist ? " · " + oth.modelData.trackArtist : "")
+                                            color: ccPal.fg2; font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                                        }
+                                    }
+                                    MouseArea {
+                                        id: othMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        // pick this source: it becomes the Now Playing player
+                                        onClicked: { var k = root.playerKey(oth.modelData); if (k !== "") root.lastPlayerDbus = k; }
+                                    }
+                                    Item {
+                                        anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                                        width: 32; height: 32
+                                        Glyph {
+                                            anchors.centerIn: parent; width: 20; height: 20
+                                            kind: oth.modelData.isPlaying ? "pause" : "play"
+                                            color: ccPal.fg
+                                        }
+                                        MouseArea { anchors.fill: parent; onClicked: root.mediaToggle(oth.modelData) }
+                                    }
                                 }
                             }
                         }

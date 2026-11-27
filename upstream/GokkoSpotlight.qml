@@ -14,6 +14,8 @@ import "." as MacParts
 Scope {
     id: root
 
+    MacParts.MacWmBridge { id: macWm }
+
     property var hostScreen: null
     property bool openRequested: false
     property bool perfNoFocus: false
@@ -268,7 +270,7 @@ Scope {
         u[e.id] = (u[e.id] || 0) + 1;
         appUsage = u;
         saveSpotState();
-        e.execute();
+        macWm.launchEntry(e, root.hostScreen);
     }
     function launchAndClose(e) {
         closeSpotlight();
@@ -653,7 +655,14 @@ Scope {
                 title: label, sub: I18n.tr("Open Window"), section: "Open Windows",
                 previewKind: "window", detail: (app ? app.name : cls),
                 icon: app ? iconSrc(app.icon) : "", glyph: "layers",
-                run: (function (tl) { return function () { if (tl) tl.activate(); }; })(w)
+                run: (function (tl) { return function () {
+                    if (!tl) return;
+                    var wins = Wm.windows || [];
+                    for (var j = 0; j < wins.length; j++) {
+                        if (wins[j].toplevel === tl && wins[j].id !== undefined) { Wm.focusWindow(wins[j].id); return; }
+                    }
+                    tl.activate();
+                }; })(w)
             });
         }
         return out;

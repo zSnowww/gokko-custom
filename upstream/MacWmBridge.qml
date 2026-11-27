@@ -127,6 +127,74 @@ Scope {
     function refreshToplevels() {}
     function refreshMonitors() {}
     function refreshWorkspaces() {}
+    function focusWindow(id) { if (id) Wm.focusWindow(String(id)) }
+
+    function _shQuote(arg) {
+        return "'" + String(arg).replace(/'/g, "'\\''") + "'"
+    }
+
+    function _luaQuote(str) {
+        return '"' + String(str).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "") + '"'
+    }
+
+    function activeWorkspaceFor(screenObj) {
+        var mon = screenObj ? bridge.monitorFor(screenObj) : bridge.focusedMonitor
+        if (!mon) mon = bridge.focusedMonitor
+        var ws = (mon && mon.activeWorkspace && mon.activeWorkspace.name)
+            ? String(mon.activeWorkspace.name) : ""
+        return /^[A-Za-z0-9:_-]+$/.test(ws) ? ws : ""
+    }
+
+    function launchCommandOnScreen(shCmd, screenObj) {
+        if (!shCmd) return false
+        var ws = activeWorkspaceFor(screenObj)
+        if (bridge.provider === "hyprland" && ws !== "") {
+            var arg = "[workspace " + ws + " silent] sh -c " + _shQuote(shCmd)
+            Quickshell.execDetached(["hyprctl", "eval", "hl.dispatch(hl.dsp.exec_cmd(" + _luaQuote(arg) + "))"])
+            return true
+        }
+        Quickshell.execDetached(["sh", "-c", shCmd])
+        return true
+    }
+
+    // Launch a DesktopEntry pinned to the caller monitor's active workspace (silent)
+    // so moving the cursor to another monitor during startup never pulls the app over.
+    function launchEntry(entry, screenObj) {
+        if (!entry) return false
+        var ws = activeWorkspaceFor(screenObj)
+        if (bridge.provider === "hyprland" && ws !== "") {
+            var shCmd = ""
+            var cmd = entry.command
+            var hasFieldCode = false
+            if (cmd && cmd.length > 0) {
+                for (var j = 0; j < cmd.length; j++) {
+                    if (/%[fFuUdDnNickvm]/.test(String(cmd[j]))) { hasFieldCode = true; break }
+                }
+            }
+            if (cmd && cmd.length > 0 && !entry.runInTerminal && !hasFieldCode) {
+                var parts = []
+                for (var i = 0; i < cmd.length; i++) parts.push(_shQuote(cmd[i]))
+                shCmd = "exec " + parts.join(" ")
+                if (entry.workingDirectory && String(entry.workingDirectory) !== "") {
+                    shCmd = "cd " + _shQuote(entry.workingDirectory) + " && " + shCmd
+                }
+            } else if (typeof entry.id === "string" && entry.id !== "") {
+                var did = String(entry.id).replace(/\.desktop$/i, "")
+                if (/^[A-Za-z0-9._:@-]+$/.test(did)) {
+                    shCmd = "gtk-launch " + _shQuote(did) + " 2>/dev/null || gtk-launch " + _shQuote(did + ".desktop")
+                }
+            }
+            if (shCmd !== "") {
+                var arg = "[workspace " + ws + " silent] sh -c " + _shQuote(shCmd)
+                Quickshell.execDetached(["hyprctl", "eval", "hl.dispatch(hl.dsp.exec_cmd(" + _luaQuote(arg) + "))"])
+                return true
+            }
+        }
+        if (typeof entry.execute === "function") {
+            try { entry.execute(); return true } catch (e) {}
+        }
+        return false
+    }
 
     function dispatch(command) {
         const expr = String(command || "")

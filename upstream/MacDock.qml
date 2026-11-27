@@ -4024,6 +4024,33 @@ Scope {
         add(it.appId);
         if (it.entry) add(it.entry.id);
         add(it.name);
+        var rawId = String(it.appId || "");
+        var pwa = rawId.match(/^(?:chrome|chromium|brave|msedge|vivaldi)-(.+?)(?:__?-(?:Default|Profile_\d+))?$/i);
+        if (pwa && pwa[1]) {
+            var host = pwa[1].toLowerCase().replace(/_+/g, ".");
+            var parts = host.split(".").filter(function (s) {
+                return s && !/^(www|com|net|org|io|dev|app|co|me|edu|gov)$/.test(s);
+            });
+            if (parts.length > 0) {
+                add(parts.join("-"));
+                for (var pi = 0; pi < parts.length; pi++) {
+                    if (parts[pi] !== "web") add(parts[pi]);
+                }
+            }
+            if (/whatsapp/.test(host)) { add("whatsapp"); add("web-whatsapp"); add("whatsapp-desktop"); }
+            if (/mail\.google|gmail/.test(host)) { add("gmail"); add("appimagekit-gmail-desktop"); }
+            if (/calendar\.google/.test(host)) { add("google-calendar"); add("calendar"); }
+            if (/drive\.google/.test(host)) { add("google-drive"); }
+            if (/meet\.google/.test(host)) { add("google-meet"); }
+            if (/chatgpt|openai/.test(host)) { add("chatgpt"); add("openai"); }
+            if (/youtube/.test(host)) { add("youtube"); add("appimagekit-youtube-music-desktop-app"); }
+            if (/github/.test(host)) { add("github-desktop"); add("appimagekit-github-desktop"); }
+            if (/slack/.test(host)) { add("slack"); }
+            if (/notion/.test(host)) { add("notion"); }
+            if (/figma/.test(host)) { add("figma"); }
+            if (/discord/.test(host)) { add("discord"); }
+            add(rawId.indexOf("chromium") === 0 ? "chromium" : "google-chrome");
+        }
         var key = (String(it.appId || "") + " " + String(it.icon || "")
             + " " + String(it.name || "")).toLowerCase();
         // Desktop IDs don't necessarily match the WhiteSur SVG names. Use
@@ -4035,11 +4062,29 @@ Scope {
             add("dolphin"); add("org.kde.dolphin"); add("folder");
         }
         if (/thunar/.test(key)) { add("thunar"); add("folder"); }
+        if (/docker/.test(key)) { add("docker"); add("yast-docker"); }
         if (/zen/.test(key)) { add("zen-browser"); add("zen"); }
         if (/vesktop|discord/.test(key)) { add("vesktop"); add("discord"); }
         if (/ghostty/.test(key)) { add("ghostty"); add("com.mitchellh.ghostty"); }
         if (/visual studio code|vscode|code-oss|\bcode\b/.test(key)) { add("code"); add("visual-studio-code"); }
         return out;
+    }
+
+    function friendlyAppName(appId, entry) {
+        if (entry && entry.name) return entry.name;
+        var raw = String(appId || "");
+        var pwa = raw.match(/^(?:chrome|chromium|brave|msedge|vivaldi)-(.+?)(?:__?-(?:Default|Profile_\d+))?$/i);
+        if (pwa && pwa[1]) {
+            var parts = pwa[1].replace(/_+/g, ".").split(".").filter(function (s) {
+                return s && !/^(www|web|com|net|org|io|dev|app|co|me|edu|gov)$/i.test(s);
+            });
+            if (parts.length > 0) {
+                var w = parts[0];
+                if (w.toLowerCase() === "whatsapp") return "WhatsApp";
+                return w.charAt(0).toUpperCase() + w.slice(1);
+            }
+        }
+        return raw;
     }
 
     function gokkoIndexedIcon(name) {
@@ -4332,8 +4377,20 @@ Scope {
         return out;
     }
 
+    function focusToplevel(tl) {
+        if (!tl) return;
+        var v = macWm.toplevels.values;
+        for (var i = 0; i < v.length; i++) {
+            if (v[i].wayland === tl && v[i].address) {
+                macWm.focusWindow(v[i].address);
+                return;
+            }
+        }
+        tl.activate();
+    }
+
     function activate(item, forceNew, screenObj) {
-        if (item.kind === "win") { if (item.tl) item.tl.activate(); return; }
+        if (item.kind === "win") { focusToplevel(item.tl); return; }
         if (item.special === "folder") {
             if (forceNew) Quickshell.execDetached(["xdg-open", item.path]);
             else root.folderStackToggle(item, screenObj || null);
@@ -4351,7 +4408,7 @@ Scope {
         if (wins.length > 0 && !forceNew) {
             var idx = -1;
             for (var i = 0; i < wins.length; i++) if (wins[i].activated) idx = i;
-            wins[(idx + 1) % wins.length].activate();
+            focusToplevel(wins[(idx + 1) % wins.length]);
             return;
         }
         if (item.entry || item.key) {
@@ -4365,12 +4422,13 @@ Scope {
             var rid = item.appId || item.key;
             try { ent = DesktopEntries.byId(rid); } catch (err) { ent = null; }
             if (!ent) { try { ent = DesktopEntries.heuristicLookup ? DesktopEntries.heuristicLookup(item.key) : null; } catch (err2) { ent = null; } }
-            var ok = false;
-            if (ent && typeof ent.execute === "function") { try { ent.execute(); ok = true; } catch (err3) { ok = false; } }
+            var ok = macWm.launchEntry(ent, screenObj || null);
             if (!ok) {
                 var id = rid;
                 console.log("[macdock] launching", id, "via gtk-launch (desktop entry unavailable)");
-                Quickshell.execDetached(["sh", "-c", 'gtk-launch "$1" 2>/dev/null || gtk-launch "$1.desktop" 2>/dev/null || exec "$1"', "sh", id]);
+                var safeId = macWm._shQuote(id);
+                var safeDid = macWm._shQuote(id + ".desktop");
+                macWm.launchCommandOnScreen("gtk-launch " + safeId + " 2>/dev/null || gtk-launch " + safeDid + " 2>/dev/null || exec " + safeId, screenObj || null);
             }
             pruneTimer.restart();
         }
@@ -4453,7 +4511,7 @@ Scope {
                 (function (w) {
                     var t = w.title && w.title.length > 0 ? w.title : item.name;
                     m.push({ kind: "item", label: (w.activated ? "\u2713  " : "") + t,
-                             run: function () { w.activate(); } });
+                             run: function () { root.focusToplevel(w); } });
                 })(wins[i]);
             }
             m.push({ kind: "sep" });
@@ -4514,7 +4572,7 @@ Scope {
             var e2 = lookup(extras[x].appId);
             var own = isShellApp(extras[x].appId);
             list.push({ kind: "app", key: extras[x].key, appId: e2 ? e2.id : extras[x].appId,
-                        name: own ? "MacShell" : (e2 ? e2.name : extras[x].appId),
+                        name: own ? "MacShell" : root.friendlyAppName(extras[x].appId, e2),
                         icon: own ? logoPath : (e2 ? e2.icon : extras[x].appId.toLowerCase()),
                         entry: e2, running: true, pinned: false });
         }
@@ -4989,6 +5047,8 @@ Scope {
                 property int stackTotal: 0
                 property bool stackLoading: false
                 property bool externalDragOver: false
+                property bool externalOverAirdrop: false
+                property int externalDragCount: 0
                 readonly property bool stackOpen: stackItem !== null
                 onStackItemChanged: if (stackItem !== null) menuItem = null
                 function loadStack(it) {
@@ -5124,7 +5184,7 @@ Scope {
                     macWm.dispatch('hl.dsp.window.set_prop({ prop = "no_anim", value = "1", ' + sel + ' })');
                     macWm.dispatch('hl.dsp.window.resize({ x = ' + Math.round(tearW) + ', y = ' + Math.round(tearH) + ', "exact", ' + sel + ' })');
                     macWm.dispatch('hl.dsp.window.move({ x = ' + p.x + ', y = ' + p.y + ', "exact", ' + sel + ' })');
-                    if (tearItem && tearItem.tl) tearItem.tl.activate();
+                    if (tearItem && tearItem.tl) root.focusToplevel(tearItem.tl);
                     if (oldVisible) { oldSnap.scale = 1; oldSnap.opacity = 1; oldSnap.shown = true; oldOut.restart(); }
                     // the real window appears exactly where its preview is, the preview fades off it
                     ghostFade.restart();
@@ -5349,8 +5409,9 @@ Scope {
                                 // only keep capturing windows that actually reach the Dock (+ refraction margin)
                                 // real-time: EVERY visible window stays captured (also while the Dock is tucked and for windows far from the Dock), so a window
                                 // dragged over the Dock or a revealed Dock never starts from the bare wallpaper
-                                readonly property bool nearNow: root.glassRT || (!ui.tucked
-                                    && x < dock.x + dock.width + 48 && x + width > dock.x - 48
+                                // tucked windows stay captured too (slow refresh below), so revealing the Dock never shows the bare wallpaper
+                                readonly property bool nearNow: root.glassRT || (
+                                    x < dock.x + dock.width + 48 && x + width > dock.x - 48
                                     && y < dockTop + dock.height + 48
                                     && y + height > dockTop - 48)
                                 // a capture is only torn down 2.5 s after the window left the dock area: creating / destroying
@@ -5371,10 +5432,14 @@ Scope {
                                         // Real-time glass OFF: the old behaviour (15 fps polling, paused while windows open / close).
                                         readonly property bool canRun: root.glassRT
                                             ? !(root.hub && root.hub.captureQuiet) && !(root.bar && root.bar.gaming) && !gw.gone && !gw.closing
-                                            : (!root.glassHold && !ui.tucked)
+                                            : !root.glassHold
                                         live: root.glassRT && canRun && gw.overlap && !ui.tucked
+                                        // tucked: keep the last frame warm at 1 Hz; on reveal grab a fresh frame at once
+                                        readonly property bool tucked: ui.tucked
+                                        onTuckedChanged: if (!tucked && sc.canRun && sc.captureSource !== null && !sc.live && typeof sc.captureFrame === "function") sc.captureFrame()
+                                        Component.onCompleted: if (sc.captureSource !== null && sc.canRun) firstShot.restart()
                                         Timer {
-                                            interval: root.glassRT ? (gw.overlap ? 33 : 200) : 66
+                                            interval: ui.tucked ? 1000 : (root.glassRT ? (gw.overlap ? 33 : 200) : 66)
                                             repeat: true
                                             running: sc.canRun && !sc.live && sc.captureSource !== null
                                             onTriggered: if (typeof sc.captureFrame === "function") sc.captureFrame()
@@ -5392,8 +5457,11 @@ Scope {
 
                         function sync() {
                             var mon = null;
-                            for (var i = 0; i < root.monData.length; i++)
-                                if (root.monData[i].name === dockGeo.sname) mon = root.monData[i];
+                            // the shared hub's monitor list (same source as glassClients); root.monData is only filled by the
+                            // legacy hyprctl path that refreshBusy() skips when macWm is ready, so it stayed empty -> no windows
+                            var md = (root.hub && root.hub.monData && root.hub.monData.length) ? root.hub.monData : root.monData;
+                            for (var i = 0; i < md.length; i++)
+                                if (md[i].name === dockGeo.sname) mon = md[i];
                             if (!mon) return;
                             var ws = [mon.activeWorkspace ? mon.activeWorkspace.id : -999];
                             if (mon.specialWorkspace && mon.specialWorkspace.id !== 0) ws.push(mon.specialWorkspace.id);
@@ -5427,6 +5495,11 @@ Scope {
                             function onGlassClientsChanged() { bd.sync(); }
                             function onMonDataChanged() { bd.sync(); }
                         }
+                        Connections {
+                            target: root.hub
+                            ignoreUnknownSignals: true
+                            function onMonDataChanged() { bd.sync(); }
+                        }
                         Component.onCompleted: sync()
                     }
                 }
@@ -5435,7 +5508,7 @@ Scope {
                     id: maskItem
                     x: (ui.menuOpen || ui.stackOpen) ? 0 : (ui.externalDragOver ? Math.max(0, dock.x - 24) : dock.x)
                     width: (ui.menuOpen || ui.stackOpen) ? ui.width : (ui.externalDragOver ? Math.min(ui.width, dock.width + 48) : dock.width)
-                    y: (ui.menuOpen || ui.stackOpen) ? 0 : (ui.tucked ? ui.height - 6 : ((hh.hovered || ui.externalDragOver) ? ui.activeTop : dock.y))
+                    y: (ui.menuOpen || ui.stackOpen) ? 0 : (ui.tucked ? ui.height - 6 : (ui.externalDragOver ? Math.min(ui.activeTop, Math.max(0, dock.y - 68)) : (hh.hovered ? ui.activeTop : dock.y)))
                     height: ui.height - y
                 }
 
@@ -5443,13 +5516,13 @@ Scope {
                 Timer {
                     id: dragExitHold
                     interval: 180
-                    onTriggered: ui.externalDragOver = false
+                    onTriggered: { ui.externalDragOver = false; ui.externalOverAirdrop = false; ui.externalDragCount = 0; }
                 }
                 DropArea {
                     id: folderDropArea
                     x: Math.max(0, dock.x - 24)
                     width: Math.min(ui.width, dock.width + 48)
-                    y: ui.tucked ? ui.height - 6 : Math.max(0, dock.y - 16)
+                    y: ui.tucked ? ui.height - 6 : Math.max(0, dock.y - 68)
                     height: ui.height - y
                     z: 40
                     function handleDragEvent(drag) {
@@ -5458,6 +5531,14 @@ Scope {
                         dragExitHold.stop();
                         ui.externalDragOver = true;
                         ui.revealed = true;
+                        var cnt = 0;
+                        try {
+                            if (drag.hasUrls && drag.urls) cnt = drag.urls.length;
+                        } catch (e) {}
+                        ui.externalDragCount = cnt;
+                        // Pointer is in the floating AirDrop pill zone above the Dock
+                        var absY = folderDropArea.y + drag.y;
+                        ui.externalOverAirdrop = absY < (dock.y - 2);
                         drag.accept(Qt.CopyAction);
                         return true;
                     }
@@ -5466,7 +5547,10 @@ Scope {
                     onExited: dragExitHold.restart()
                     onDropped: drop => {
                         dragExitHold.stop();
+                        var forceAirdrop = ui.externalOverAirdrop;
                         ui.externalDragOver = false;
+                        ui.externalOverAirdrop = false;
+                        ui.externalDragCount = 0;
                         var candidates = [];
                         if (drop.hasUrls && drop.urls) {
                             for (var i = 0; i < drop.urls.length; i++) candidates.push(String(drop.urls[i]));
@@ -5482,10 +5566,11 @@ Scope {
                         if (plainData !== "") candidates.push(plainData);
                         if (candidates.length === 0) return;
                         drop.accept(Qt.CopyAction);
+                        dropDirProc.forceAirdrop = forceAirdrop;
                         var args = [
                             "python3", "-c",
                             "import os, sys, urllib.parse, json\n"
-                            + "seen, dirs = set(), []\n"
+                            + "seen, dirs, files = set(), [], []\n"
                             + "for raw in sys.argv[1:]:\n"
                             + "  for line in raw.splitlines():\n"
                             + "    s = line.strip()\n"
@@ -5495,9 +5580,11 @@ Scope {
                             + "    else:\n"
                             + "      p = s\n"
                             + "    p = os.path.realpath(p)\n"
-                            + "    if os.path.isdir(p) and p not in seen:\n"
-                            + "      seen.add(p); dirs.append(p)\n"
-                            + "print(json.dumps(dirs))\n"
+                            + "    if p in seen: continue\n"
+                            + "    seen.add(p)\n"
+                            + "    if os.path.isdir(p): dirs.append(p)\n"
+                            + "    elif os.path.isfile(p): files.append(p)\n"
+                            + "print(json.dumps({'dirs': dirs, 'files': files}))\n"
                         ];
                         for (var c = 0; c < candidates.length; c++) args.push(candidates[c]);
                         if (dropDirProc.running) dropDirProc.running = false;
@@ -5507,12 +5594,84 @@ Scope {
                 }
                 Process {
                     id: dropDirProc
+                    property bool forceAirdrop: false
                     stdout: StdioCollector {
                         onStreamFinished: {
                             try {
-                                var dirs = JSON.parse(text);
-                                for (var i = 0; i < dirs.length; i++) root.addPinnedFolder(dirs[i]);
+                                var res = JSON.parse(text);
+                                var dirs = res.dirs || [];
+                                var files = res.files || [];
+                                if (!dropDirProc.forceAirdrop) {
+                                    for (var i = 0; i < dirs.length; i++) root.addPinnedFolder(dirs[i]);
+                                }
+                                if (files.length > 0) {
+                                    Quickshell.execDetached([
+                                        "python3", "-c",
+                                        "import json, os, sys, time, tempfile\n"
+                                        + "p = os.path.expanduser('~/.cache/macshell/airdrop-queue.json')\n"
+                                        + "os.makedirs(os.path.dirname(p), exist_ok=True)\n"
+                                        + "fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix='.adq.')\n"
+                                        + "with os.fdopen(fd, 'w') as f: json.dump({'files': sys.argv[2:], 'screen': sys.argv[1], 'ts': int(time.time()*1000)}, f)\n"
+                                        + "os.replace(tmp, p)\n",
+                                        dockGeo.sname
+                                    ].concat(files));
+                                }
                             } catch (err) { }
+                        }
+                    }
+                }
+
+                // Floating AirDrop / Pin drop hint pill above the Dock during external drag-and-drop
+                Rectangle {
+                    id: airdropDropPill
+                    z: 45
+                    anchors.horizontalCenter: dock.horizontalCenter
+                    y: Math.max(8, dock.y - height - 10)
+                    width: adPillRow.implicitWidth + 24
+                    height: 38
+                    radius: 19
+                    visible: opacity > 0.01
+                    opacity: ui.externalDragOver ? 1 : 0
+                    scale: ui.externalDragOver ? (ui.externalOverAirdrop ? 1.04 : 1.0) : 0.92
+                    transformOrigin: Item.Bottom
+                    color: ui.externalOverAirdrop
+                        ? "#007AFF"
+                        : (root.dockDark ? Qt.rgba(0.11, 0.12, 0.15, 0.90) : Qt.rgba(0.96, 0.97, 0.99, 0.92))
+                    border.width: 1.5
+                    border.color: ui.externalOverAirdrop
+                        ? Qt.rgba(1, 1, 1, 0.55)
+                        : Qt.rgba(0, 0.48, 1.0, 0.72)
+                    Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+
+                    Row {
+                        id: adPillRow
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 24; height: 24; radius: 12
+                            color: ui.externalOverAirdrop ? Qt.rgba(1, 1, 1, 0.22) : "#007AFF"
+                            MacParts.MacGlyph {
+                                anchors.centerIn: parent
+                                width: 14; height: 14
+                                kind: "airdrop"
+                                color: "white"
+                            }
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: {
+                                var n = ui.externalDragCount;
+                                var countTag = n > 0 ? (" (" + n + ")") : "";
+                                return ui.externalOverAirdrop
+                                    ? (I18n.tr("Release to send via AirDrop") + countTag)
+                                    : (I18n.tr("Drop to send via AirDrop") + countTag + "  \u00B7  " + I18n.tr("Folders pin to Dock"));
+                            }
+                            color: ui.externalOverAirdrop ? "white" : (root.dockDark ? "#F5F7FA" : "#14161A")
+                            font.family: root.fontForWeight(Font.DemiBold, root.fontFamily)
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
                         }
                     }
                 }
@@ -5525,14 +5684,14 @@ Scope {
                     y: ui.height - root.margin - height + (ui.tucked ? height + root.margin + 6 : 0)
                     Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
-                    // Subtle accent outline while dragging a folder from the file manager over the Dock
+                    // Subtle accent outline while dragging files/folders over the Dock
                     Rectangle {
                         anchors.fill: parent
                         z: 25
                         radius: root.cornerRadius
-                        color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.14)
+                        color: Qt.rgba(0.0, 0.48, 1.0, ui.externalOverAirdrop ? 0.08 : 0.14)
                         border.width: 2
-                        border.color: root.accent
+                        border.color: ui.externalOverAirdrop ? Qt.rgba(0.0, 0.48, 1.0, 0.45) : "#007AFF"
                         opacity: ui.externalDragOver ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
