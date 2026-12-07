@@ -103,16 +103,16 @@ void main()
         return;
     }
 
-    // Contact + layered ambient Dock shadow + 1px dark contrast separation outside the edge
+    // Contact + layered ambient Dock shadow + crisp 1px dark contrast separation outside the edge
     float sContact = roundBox(q - vec2(0.0, 2.0), hs, r);
-    float sAmbient = roundBox(q - vec2(0.0, 6.0), hs, r);
-    float outerRing = (1.0 - cov) * smoothstep(1.6, 0.2, sd) * 0.24;
+    float sAmbient = roundBox(q - vec2(0.0, 7.0), hs, r);
+    float outerRing = (1.0 - cov) * smoothstep(1.5, 0.15, sd) * 0.36;
     float shadow = shadowAmt * (
-        0.24 * exp(-max(sContact, 0.0) / 3.5)
-      + 0.22 * (1.0 - smoothstep(-1.0, max(pad - 2.0, 16.0), sAmbient))
+        0.22 * exp(-max(sContact, 0.0) / 3.2)
+      + 0.28 * (1.0 - smoothstep(-1.0, max(pad - 2.0, 18.0), sAmbient))
     ) + outerRing;
     if (cov <= 0.0) {
-        fragColor = vec4(0.0, 0.0, 0.0, clamp(shadow, 0.0, 0.55)) * qt_Opacity;
+        fragColor = vec4(0.0, 0.0, 0.0, clamp(shadow, 0.0, 0.60)) * qt_Opacity;
         return;
     }
 
@@ -123,59 +123,57 @@ void main()
     vec2  g  = (length(m) > 1e-4) ? normalize(m) * sg
                                   : ((d2.x > d2.y) ? vec2(sg.x, 0.0) : vec2(0.0, sg.y));
 
-    float bz    = clamp(bezel * 1.15, 8.0, min(hs.x, hs.y) * 0.78);
+    // Architectural macOS glass optics: gentle bevel refraction, clean interior frost
+    float bz    = clamp(bezel * 0.95, 7.0, min(hs.x, hs.y) * 0.55);
     float u     = clamp(t / bz, 0.0, 1.0);
     float om    = 1.0 - u;
     float edgeW = om * om;
-    float slope = edgeW * (1.2 + 3.2 * om);
+    float slope = edgeW * (0.72 + 1.80 * om);
     vec3  n     = normalize(vec3(g * slope, 1.0));
 
-    vec3 rd   = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / 1.52);
-    vec2 disp = rd.xy / max(-rd.z, 0.24) * clamp(thickness * 0.95, 0.0, 32.0);
+    vec3 rd   = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / 1.48);
+    vec2 disp = rd.xy / max(-rd.z, 0.32) * clamp(thickness * 0.62, 0.0, 16.0);
 
-    float lens = clamp(magnify, 0.0, 0.25) * 0.35;
+    float lens = clamp(magnify, 0.0, 0.18) * 0.28;
     vec2  ctr  = vec2(pad) + hs;
     vec2  ps   = ctr + (p - ctr) * (1.0 - lens);
 
-    float rad      = mix(0.65, max(blurPx, 2.5), smoothstep(0.08, 0.95, u));
-    float disperse = dispersion * 0.75 * (om * om * om);
+    float rad      = mix(1.4, max(blurPx, 4.0), smoothstep(0.06, 0.88, u));
+    float disperse = dispersion * 0.32 * (om * om * om);
 
     vec3 col = blurredDisp(ps, disp, disperse, rad);
 
     float l   = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    float sat = mix(saturation, 1.44, 0.55);
+    float sat = mix(saturation, 1.26, 0.55);
     col = mix(vec3(l), col, sat);
 
-    float lw    = smoothstep(0.26, 0.80, l);
-    float adapt = mix(0.75, 1.25, mix(1.0 - lw, lw, dark));
-    vec3  tintC = mix(vec3(0.98, 0.99, 1.0), vec3(0.075, 0.082, 0.105), dark);
-    col = mix(col, tintC, clamp(tintMix * adapt, 0.0, 0.78));
-    col += mix(0.055, 0.022, dark);
+    float lw    = smoothstep(0.24, 0.78, l);
+    float adapt = mix(0.84, 1.18, mix(1.0 - lw, lw, dark));
+    vec3  tintC = mix(vec3(0.97, 0.98, 1.0), vec3(0.082, 0.088, 0.106), dark);
+    col = mix(col, tintC, clamp(tintMix * adapt + mix(0.06, 0.18, dark), 0.0, 0.76));
 
+    // Subtle vertical light falloff from the top rim (natural macOS overhead sheen)
     float ty = clamp((q.y + hs.y) / max(glassSize.y, 1.0), 0.0, 1.0);
-    col += pow(max(1.0 - ty, 0.0), 2.0) * mix(0.065, 0.045, dark);
+    col += pow(max(1.0 - ty, 0.0), 2.4) * mix(0.055, 0.032, dark);
 
-    vec3 ice     = vec3(0.97, 0.985, 1.0);
-    vec3 localL  = clamp(col * 1.55 + 0.25, 0.0, 1.0);
-    vec3 tintRim = mix(localL, clamp(edgeTint.rgb * 1.45 + 0.28, 0.0, 1.0), clamp(edgeTint.a, 0.0, 1.0));
-    vec3 rimCol  = mix(ice, tintRim, 0.35);
+    vec3 ice     = vec3(0.98, 0.99, 1.0);
+    vec3 localL  = clamp(col * 1.35 + 0.22, 0.0, 1.0);
+    vec3 tintRim = mix(localL, clamp(edgeTint.rgb * 1.25 + 0.24, 0.0, 1.0), clamp(edgeTint.a, 0.0, 1.0));
+    vec3 rimCol  = mix(ice, tintRim, 0.22);
 
-    vec2  L      = normalize(vec2(-0.62, -0.78));
+    vec2  L      = normalize(vec2(-0.45, -0.89));
     float facing = dot(g, L);
-    float hiTL   = pow(max(facing, 0.0), 1.6);
-    float hiBR   = 0.55 * pow(max(-facing, 0.0), 2.4);
+    float hiTL   = pow(max(facing, 0.0), 1.5);
+    float hiBR   = 0.35 * pow(max(-facing, 0.0), 2.4);
     float diagHi = hiTL + hiBR;
 
-    float crisp  = 1.0 - smoothstep(0.3, 1.6, t);
-    float bevelG = exp(-t / 4.8);
-    float specK  = max(rim, 0.35) * mix(1.10, 1.28, dark);
+    // Razor-sharp 1px Apple inner hairline + subtle top catchlight (no plastic halo)
+    float crisp  = 1.0 - smoothstep(0.0, 1.35, t);
+    float bevelG = exp(-t / 3.4);
+    float specK  = clamp(rim, 0.18, 0.85) * mix(0.85, 0.62, dark);
 
-    float edgeHi = (crisp * (0.28 + 0.92 * diagHi) + bevelG * (0.06 + 0.14 * diagHi)) * specK;
+    float edgeHi = (crisp * (0.26 + 0.44 * diagHi) + bevelG * (0.025 + 0.055 * diagHi)) * specK;
     col += edgeHi * rimCol;
-
-    float mx  = (t - bz * 0.36) / (bz * 0.22 + 1.0);
-    float men = exp(-mx * mx);
-    col += men * 0.08 * (0.30 + diagHi) * specK * rimCol;
 
     float gn = hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy * 1.7 + 17.0) - 1.0;
     col += gn * grain;

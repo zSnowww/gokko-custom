@@ -184,14 +184,14 @@ Scope {
 
     // ───────────── CONFIG ───────────── Lachowski
     property string monitor: ""          // "" = every monitor, or e.g. "DP-1"
-    property int iconSize: 52
-    property real magnification: 1.7     // peak icon scale
-    property int spacing: 6
-    property int hPad: 10
-    property int topPad: 8
-    property int bottomPad: 9            // room under icons (running dots live here)
-    property int cornerRadius: 18
-    property int margin: 6
+    property int iconSize: 50
+    property real magnification: 1.42    // peak icon scale
+    property int spacing: 5
+    property int hPad: 11
+    property int topPad: 7
+    property int bottomPad: 11           // macOS room under icons (running dots sit centered here)
+    property int cornerRadius: 22
+    property int margin: 8
     property bool darkMode: true
     // the dock keeps one fixed look (dark): switching the system between Light and Dark does not change its colours
     readonly property bool dockDark: true
@@ -5290,7 +5290,7 @@ Scope {
 
     readonly property real effMag: magnificationEnabled ? magnification : 1
     readonly property int bgHeight: iconSize + topPad + bottomPad
-    readonly property int sepWidth: 9
+    readonly property int sepWidth: 13
     readonly property real magRadius: (iconSize + spacing) * 2.6
     readonly property int menuRoom: 440
     readonly property int windowHeight: Math.ceil(margin + bgHeight + iconSize * (effMag - 1) + 72 + menuRoom)
@@ -5611,6 +5611,7 @@ Scope {
         if (/docker/.test(key)) { add("docker"); add("yast-docker"); }
         if (/zen/.test(key)) { add("zen-browser"); add("zen"); }
         if (/vesktop|discord/.test(key)) { add("vesktop"); add("discord"); }
+        if (/spotifast|spotify/.test(key)) { add("spotify-client"); add("com.spotify.Client"); add("spotify"); }
         if (/ghostty/.test(key)) { add("ghostty"); add("com.mitchellh.ghostty"); }
         if (/visual studio code|vscode|code-oss|\bcode\b/.test(key)) { add("code"); add("visual-studio-code"); }
         return out;
@@ -6579,7 +6580,7 @@ Scope {
                 anchors.fill: parent
 
                 property real mx: 0
-                Behavior on mx { NumberAnimation { duration: 55; easing.type: Easing.OutQuad } }
+                Behavior on mx { NumberAnimation { duration: 42; easing.type: Easing.OutCubic } }
                 property bool revealed: false
                 property var menuItem: null
                 property var menuModel: []
@@ -7227,8 +7228,8 @@ Scope {
                     width: row.width + root.hPad * 2
                     height: root.bgHeight
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: ui.height - root.margin - height + (ui.tucked ? height + root.margin + 6 : 0)
-                    Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                    y: ui.height - root.margin - height + (ui.tucked ? height + root.margin + 8 : 0)
+                    Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.OutQuint } }
 
                     // Subtle accent outline while dragging files/folders over the Dock
                     Rectangle {
@@ -7335,18 +7336,18 @@ Scope {
                                 property vector2d srcOffset: Qt.vector2d(parent.margin, parent.margin)
                                 property real pad: padPx
                                 property real radius: root.cornerRadius
-                                property real bezel: Math.min(dock.height * 0.34, 22)
-                                property real thickness: 24 * root.glassLiquid * 0.95
-                                property real dispersion: 0.055 * root.glassLiquid
-                                property real magnify: 0.045 * root.glassLiquid
-                                property real rim: Math.max(0.50, root.glassRim * 1.15)
-                                property real grain: root.glassGrain * 0.25
-                                property real blurPx: 2.5 + Math.min(18.0, dg.effBlur * 0.36)
-                                property real tintMix: root.glassOpacity * 0.45
-                                property real saturation: 1.32
+                                property real bezel: Math.min(dock.height * 0.28, 18)
+                                property real thickness: 16 * root.glassLiquid
+                                property real dispersion: 0.025 * root.glassLiquid
+                                property real magnify: 0.03 * root.glassLiquid
+                                property real rim: Math.max(0.32, root.glassRim)
+                                property real grain: root.glassGrain * 0.22
+                                property real blurPx: 3.0 + Math.min(16.0, dg.effBlur * 0.42)
+                                property real tintMix: root.glassOpacity * 0.55
+                                property real saturation: 1.24
                                 property real dark: root.dockDark ? 1 : 0
                                 property real debug: root.glassDebug ? 1 : 0
-                                property real shadowAmt: 0.55
+                                property real shadowAmt: 0.65
                                 property real rimTint: 0
                                 property real ringW: 0
                             }
@@ -7462,9 +7463,10 @@ Scope {
                                 Rectangle {
                                     visible: cell.isSep
                                     width: 1
-                                    height: root.iconSize * 0.85
+                                    height: root.iconSize * 0.66
+                                    radius: 0.5
                                     anchors.centerIn: parent
-                                    color: root.dockDark ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0, 0, 0, 0.22)
+                                    color: root.dockDark ? Qt.rgba(1, 1, 1, 0.19) : Qt.rgba(0, 0, 0, 0.16)
                                 }
 
                                 Image {
@@ -7506,9 +7508,9 @@ Scope {
                                     anchors.fill: img
                                     shadowEnabled: true
                                     shadowColor: "black"
-                                    shadowOpacity: 0.32
-                                    shadowBlur: 0.55
-                                    shadowVerticalOffset: 3
+                                    shadowOpacity: 0.22
+                                    shadowBlur: 0.42
+                                    shadowVerticalOffset: 2
                                     // icon tint: desaturate, then colourise (no shader build needed)
                                     saturation: root.iconTint ? -0.75 * root.iconTintStrength : 0.0
                                     colorization: root.iconTint ? 1.0 * root.iconTintStrength : 0.0
@@ -7575,11 +7577,16 @@ Scope {
                                 }
 
                                 Rectangle {
-                                    visible: !cell.isSep && cell.modelData.running && root.showIndicators
+                                    readonly property bool dotOn: !cell.isSep && cell.modelData.running && root.showIndicators
+                                    visible: opacity > 0.01
+                                    opacity: dotOn ? 1 : 0
+                                    scale: dotOn ? 1 : 0.3
+                                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
                                     width: 4; height: 4; radius: 2
-                                    color: root.dockDark ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.6)
+                                    color: root.dockDark ? Qt.rgba(1, 1, 1, 0.82) : Qt.rgba(0, 0, 0, 0.58)
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    y: cell.height + 3
+                                    y: cell.height + 4.5
                                 }
 
                                 // ── launch bounce ──
@@ -7622,38 +7629,70 @@ Scope {
                                     onFinished: cell.bounceStep()              // relaunched while settling: bounce again
                                 }
 
-                                Rectangle {
+                                Item {
                                     id: tip
                                     visible: opacity > 0
                                     opacity: (root.showLabels && !cell.isSep && ma.containsMouse && !ma.pressed && !ui.menuOpen && !ui.dragging) ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                                    Behavior on opacity { NumberAnimation { duration: 60 } }
                                     z: 10
-                                    width: label.implicitWidth + 22
+                                    width: label.implicitWidth + 24
                                     height: label.implicitHeight + 10
-                                    radius: 9
-                                    color: Qt.rgba(0.12, 0.12, 0.13, 0.72)
-                                    border.width: 1
-                                    border.color: Qt.rgba(1, 1, 1, 0.14)
-                                    // dark hairline just outside, so the label keeps its edge over a bright window behind it
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        anchors.margins: -1
-                                        z: -1
-                                        radius: parent.radius + 1
-                                        color: "transparent"
-                                        border.width: 1
-                                        border.color: Qt.rgba(0, 0, 0, 0.22)
-                                    }
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    y: cell.height - img.height - img.lift - height - 10
+                                    y: cell.height - img.height - img.lift - height - 15
 
+                                    Rectangle {
+                                        id: tipBox
+                                        anchors.fill: parent
+                                        radius: 8
+                                        color: Qt.rgba(0.13, 0.13, 0.15, 0.86)
+                                        border.width: 1
+                                        border.color: Qt.rgba(1, 1, 1, 0.18)
+                                        // outer dark contrast rim so tooltip stays crisp over light windows
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            anchors.margins: -1
+                                            z: -1
+                                            radius: parent.radius + 1
+                                            color: "transparent"
+                                            border.width: 1
+                                            border.color: Qt.rgba(0, 0, 0, 0.36)
+                                        }
+                                    }
+                                    // Authentic macOS downward pointer caret centered under the tooltip pill
+                                    Canvas {
+                                        width: 12; height: 6
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        y: parent.height - 1
+                                        antialiasing: true
+                                        onPaint: {
+                                            var ctx = getContext("2d");
+                                            ctx.reset();
+                                            ctx.beginPath();
+                                            ctx.moveTo(1, 0);
+                                            ctx.lineTo(6, 5.2);
+                                            ctx.lineTo(11, 0);
+                                            ctx.closePath();
+                                            ctx.fillStyle = "rgba(33, 33, 38, 0.88)";
+                                            ctx.fill();
+                                            ctx.beginPath();
+                                            ctx.moveTo(1, 0);
+                                            ctx.lineTo(6, 5.2);
+                                            ctx.lineTo(11, 0);
+                                            ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+                                            ctx.lineWidth = 1;
+                                            ctx.stroke();
+                                        }
+                                    }
                                     Text {
                                         id: label
                                         anchors.centerIn: parent
                                         text: cell.isSep ? "" : ((cell.modelData.kind === "win" && cell.modelData.tl && cell.modelData.tl.title) ? cell.modelData.tl.title : cell.modelData.name)
-                                        color: "white"
+                                        color: "#FFFFFF"
                                         font.pixelSize: 13
-                                        font.family: root.fontForWeight(Font.Normal, root.fontFamily)
+                                        font.weight: Font.Medium
+                                        font.family: root.fontForWeight(Font.Medium, root.fontFamily)
+                                        font.hintingPreference: Font.PreferNoHinting
+                                        renderType: Text.QtRendering
                                     }
                                 }
 
@@ -7747,10 +7786,19 @@ Scope {
                     height: headerH + bodyH + 16
                     x: Math.max(8, Math.min(ui.width - width - 8, ui.stackCx - width / 2))
                     y: Math.max(8, ui.height - root.margin - root.bgHeight - root.iconSize * (root.effMag - 1) - 14 - height)
-                    radius: 16
-                    color: Qt.rgba(0.11, 0.11, 0.13, 0.88)
+                    radius: 18
+                    color: Qt.rgba(0.11, 0.11, 0.13, 0.90)
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.16)
+                    border.color: Qt.rgba(1, 1, 1, 0.18)
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -1
+                        z: -2
+                        radius: parent.radius + 1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Qt.rgba(0, 0, 0, 0.44)
+                    }
 
                     MouseArea { anchors.fill: parent; z: -1 }
 
@@ -7992,10 +8040,19 @@ Scope {
                     height: menuCol.height + 10
                     x: Math.max(8, Math.min(ui.width - width - 8, ui.menuCx - width / 2))
                     y: ui.height - root.margin - root.bgHeight - root.iconSize * (root.effMag - 1) - 14 - height
-                    radius: 10
-                    color: Qt.rgba(0.14, 0.14, 0.15, 0.62)
+                    radius: 12
+                    color: Qt.rgba(0.13, 0.13, 0.15, 0.88)
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.16)
+                    border.color: Qt.rgba(1, 1, 1, 0.18)
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -1
+                        z: -1
+                        radius: parent.radius + 1
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Qt.rgba(0, 0, 0, 0.42)
+                    }
 
                     Column {
                         id: menuCol
