@@ -5566,6 +5566,10 @@ Scope {
                 if (out.indexOf(last) < 0) out.push(last);
             }
         }
+        var preKey = (String(it.appId || "") + " " + String(it.name || "") + " " + String(it.icon || "")).toLowerCase();
+        if (/antigravity/.test(preKey)) add("antigravity");
+        if (/whatsapp/.test(preKey)) { add("whatsapp"); add("web-whatsapp"); add("whatsapp-desktop"); }
+        if (/spotifast/.test(preKey)) { add("spotify-client"); add("com.spotify.Client"); add("spotify"); }
         add(it.icon);
         add(it.appId);
         if (it.entry) add(it.entry.id);
