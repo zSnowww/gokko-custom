@@ -7387,15 +7387,16 @@ Scope {
                 }
                 // refresh while the pointer rests on the bar with nothing open; a snapshot is "fresh" for 3 s
                 Timer { interval: 600; repeat: true; running: barHover.hovered && ui.pop === ""; onTriggered: screenSnap.grab() }
-                Timer { interval: 250; repeat: true; running: true; onTriggered: ui.snapFresh = (Date.now() - screenSnap.takenAt) < 3000 || (ui.pop !== "" && ui.snapFresh) }
+                Timer { interval: 250; repeat: true; running: ui.snapFresh || barHover.hovered; onTriggered: ui.snapFresh = (Date.now() - screenSnap.takenAt) < 3000 || (ui.pop !== "" && ui.snapFresh) }
 
-                // keeps the (otherwise unseen) backdrop rendering so its window captures stay valid; draws one 1%-opaque pixel
+                // keeps the (otherwise unseen) backdrop rendering only while glass is active; stays idle at 0 FPS otherwise
                 ShaderEffectSource {
-                    sourceItem: glassBackdrop.item
+                    readonly property bool needRender: root.glassRealtime || (root.barGlass && !root.barSolidBlack && root.barEnabled) || ui.anyVisible || levelOsd.visible
+                    sourceItem: needRender ? glassBackdrop.item : null
                     hideSource: true
-                    live: true
+                    live: needRender
                     width: 1; height: 1
-                    opacity: 0.01
+                    opacity: needRender ? 0.01 : 0
                     sourceRect: Qt.rect(0, 0, 1, 1)
                 }
                 Component {
