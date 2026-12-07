@@ -812,10 +812,21 @@ Scope {
         if (!it.stayOpen) closeSpotlight();
         if (it.run) it.run();
     }
+    function quickLookPath(p) {
+        if (!p) return;
+        closeSpotlight();
+        Quickshell.execDetached(["qs", "ipc", "-c", "shell", "call", "macshell-quicklook", "open", String(p)]);
+    }
     function handleKey(ev) {
         var k = ev.key, n = spResults.length;
         if (k === Qt.Key_Escape) { handleEscape(); ev.accepted = true; }
-        else if (!spFull && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
+        else if (!spFull && ((k === Qt.Key_Y && (ev.modifiers & Qt.ControlModifier)) || (k === Qt.Key_Space && (ev.modifiers & Qt.ShiftModifier))) && n > 0) {
+            var qIt = spResults[Math.min(spSel, n - 1)];
+            if (qIt && qIt.fullPath) {
+                quickLookPath(qIt.fullPath);
+                ev.accepted = true;
+            }
+        } else if (!spFull && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
             var modes = ["home", "files", "actions"];
             var idx = Math.max(0, modes.indexOf(spMode));
             setMode(modes[(idx + (k === Qt.Key_Tab ? 1 : modes.length - 1)) % modes.length]);
@@ -1319,12 +1330,23 @@ Scope {
                             }
 
                             Column {
+                                id: previewInfoCol
                                 visible: spPreview.kind !== "calc"; width: parent.width; spacing: 8
+                                readonly property bool isImgThumb: spPreview.kind === "file" && spPreview.cur && spPreview.cur.fullPath
+                                    && /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(String(spPreview.cur.fullPath))
                                 Item {
-                                    anchors.horizontalCenter: parent.horizontalCenter; width: 58; height: 58
-                                    Rectangle { visible: !(spPreview.cur && spPreview.cur.icon && spPreview.cur.icon !== ""); anchors.fill: parent; radius: 16; color: root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.06); border.width: 1; border.color: panelPal.sep }
-                                    Image { visible: !!(spPreview.cur && spPreview.cur.icon && spPreview.cur.icon !== ""); anchors.fill: parent; source: (spPreview.cur && spPreview.cur.icon) ? spPreview.cur.icon : ""; sourceSize: Qt.size(128, 128); fillMode: Image.PreserveAspectFit; asynchronous: true; smooth: true }
-                                    MacParts.MacGlyph { visible: !(spPreview.cur && spPreview.cur.icon && spPreview.cur.icon !== ""); anchors.centerIn: parent; width: 26; height: 26; kind: (spPreview.cur && spPreview.cur.glyph) ? spPreview.cur.glyph : "search"; color: (spPreview.kind === "project" || spPreview.kind === "port") ? root.accent : panelPal.fg }
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: previewInfoCol.isImgThumb ? 128 : 58
+                                    height: previewInfoCol.isImgThumb ? 92 : 58
+                                    Rectangle { visible: previewInfoCol.isImgThumb || !(spPreview.cur && spPreview.cur.icon && spPreview.cur.icon !== ""); anchors.fill: parent; radius: 14; color: root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05); border.width: 1; border.color: panelPal.sep }
+                                    Image {
+                                        visible: previewInfoCol.isImgThumb || !!(spPreview.cur && spPreview.cur.icon && spPreview.cur.icon !== "")
+                                        anchors.fill: parent; anchors.margins: previewInfoCol.isImgThumb ? 4 : 0
+                                        source: previewInfoCol.isImgThumb ? root.fileUrl(spPreview.cur.fullPath) : ((spPreview.cur && spPreview.cur.icon) ? spPreview.cur.icon : "")
+                                        sourceSize: previewInfoCol.isImgThumb ? Qt.size(256, 184) : Qt.size(128, 128)
+                                        fillMode: Image.PreserveAspectFit; asynchronous: true; smooth: true
+                                    }
+                                    MacParts.MacGlyph { visible: !previewInfoCol.isImgThumb && !(spPreview.cur && spPreview.cur.icon && spPreview.cur.icon !== ""); anchors.centerIn: parent; width: 26; height: 26; kind: (spPreview.cur && spPreview.cur.glyph) ? spPreview.cur.glyph : "search"; color: (spPreview.kind === "project" || spPreview.kind === "port") ? root.accent : panelPal.fg }
                                 }
                                 Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; text: spPreview.cur ? spPreview.cur.title : ""; color: panelPal.fg; font.family: root.fontForWeight(Font.DemiBold, panelPal.fam); font.pixelSize: 15; font.weight: Font.DemiBold }
                                 Text {
@@ -1429,6 +1451,20 @@ Scope {
                                     MouseArea {
                                         id: altMa; anchors.fill: parent; hoverEnabled: true
                                         onClicked: { if (spPreview.cur && spPreview.cur.altRun) { var fn = spPreview.cur.altRun; root.closeSpotlight(); fn(); } }
+                                    }
+                                }
+                                Rectangle {
+                                    visible: !!(spPreview.cur && spPreview.cur.fullPath)
+                                    width: qlTxt.implicitWidth + 14; height: 24; radius: 8
+                                    color: qlMa.containsMouse ? root.accent : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
+                                    Text {
+                                        id: qlTxt; anchors.centerIn: parent
+                                        text: I18n.tr("Quick Look") + " (^Y)"
+                                        color: qlMa.containsMouse ? "white" : panelPal.fg; font.family: root.fontForWeight(Font.Medium, panelPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        id: qlMa; anchors.fill: parent; hoverEnabled: true
+                                        onClicked: { if (spPreview.cur && spPreview.cur.fullPath) root.quickLookPath(spPreview.cur.fullPath); }
                                     }
                                 }
                                 Rectangle {

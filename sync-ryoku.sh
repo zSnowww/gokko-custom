@@ -40,7 +40,7 @@ done
 
 if [[ "$DO_LINT" -eq 1 ]] && command -v qmllint >/dev/null 2>&1; then
     echo "Running qmllint..."
-    qmllint "$ROOT/upstream/MacDock.qml" "$ROOT/upstream/ResizeKnob.qml" "$ROOT/Scene.qml" "$ROOT/upstream/MacGlyph.qml" "$ROOT/upstream/SpotEmojiPanel.qml" "$ROOT/upstream/SpotAppsPanel.qml" "$ROOT/lockscreen/macos-tahoe/Main.qml"
+    qmllint "$ROOT/upstream/MacDock.qml" "$ROOT/upstream/ResizeKnob.qml" "$ROOT/Scene.qml" "$ROOT/upstream/MacGlyph.qml" "$ROOT/upstream/SpotEmojiPanel.qml" "$ROOT/upstream/SpotAppsPanel.qml" "$ROOT/upstream/QuickLook.qml" "$ROOT/lockscreen/macos-tahoe/Main.qml"
     # Filter the known upstream IpcHandler `void` signature warning in MacBar/GokkoSpotlight
     for f in "$ROOT/upstream/MacBar.qml" "$ROOT/upstream/GokkoSpotlight.qml" "$ROOT/LauncherMain.qml"; do
         if qmllint "$f" 2>&1 \

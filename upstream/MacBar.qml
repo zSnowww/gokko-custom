@@ -107,12 +107,11 @@ Scope {
     property string appearanceMode: "dark"   // light | dark | auto (auto = light by day, dark by night)
     readonly property bool panelDarkMode: darkMode   // Spotlight and the top bar menus follow the one Light / Dark / Auto setting
     property color accent: "#0A84FF"
-    // The UI font is Open Runde (bundled in assets/fonts, loaded by shell.qml). Settings that still say Inter move over to it.
+    // The UI font defaults to Open Runde (bundled in assets/fonts), or any installed system font (e.g. SF Pro Text / SF Pro Display / Inter).
     property string fontFamily: "Open Runde"
-    readonly property string boldFontFamily: hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold"
+    readonly property string boldFontFamily: fontFamily === "Open Runde" ? (hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold") : fontFamily
     // Open Runde: bold text uses its Semibold face; another selected font keeps its own family (and real bold weight)
-    function fontForWeight(weight, regularFamily) { return (Number(weight) >= Font.DemiBold && regularFamily === "Open Runde") ? boldFontFamily : regularFamily; }
-    onFontFamilyChanged: if (fontFamily.indexOf("Inter") === 0) fontFamily = "Open Runde"
+    function fontForWeight(weight, regularFamily) { return (Number(weight) >= Font.DemiBold && regularFamily === "Open Runde") ? (hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold") : regularFamily; }
     property int barHeight: 28
     // The bar changed size: tiled windows move, so everything that captures the wallpaper / apps behind the bar and its popovers
     // (window geometry, the live backdrop, the screen snapshot, the measured tone behind panels) is refreshed once Hyprland has settled.
@@ -149,8 +148,8 @@ Scope {
         : distroId === "void" ? "void-logo" : distroId === "arch" ? "archlinux-logo" : "distributor-logo"
     readonly property string distroFallback: distroId === "nixos" ? "❄"
         : distroId === "fedora" ? "f" : distroId === "void" ? "V" : distroId === "arch" ? "A" : "◆"
-    // The bar-size slider scales its widget groups while the left/right groups stay pinned to their corners.
-    readonly property real barWidgetScale: Math.max(0.6, Math.min(1.55, barHeight / 28))
+    // Keep crisp 1:1 macOS typography between 28–34px (notched-bar breathing room), scaling outside that range.
+    readonly property real barWidgetScale: (barHeight >= 28 && barHeight <= 34) ? 1.0 : Math.max(0.6, Math.min(1.55, barHeight / 28))
     // popovers and the Control Center scale with the same slider (smaller bar -> smaller panels, down to 70 %)
     readonly property real barPopupScale: Math.max(0.7, Math.min(1.25, 1 + (barHeight - 28) / 60))
     property real glassOpacity: 0.42
@@ -282,6 +281,9 @@ Scope {
     property bool airdropEnabled: true        // keep AirDrop (localsend-cli) background receiver active
     property var airdropTrusted: []           // auto-accept transfers from trusted device aliases
     property bool barGlass: true              // the bar strip itself is Liquid Glass (needs barStyle "liquid")
+    property bool barSolidBlack: false        // pure #000000 macOS notched-style menu bar without glass wash or bottom divider
+    property bool trayMonochrome: false       // render system tray icons as crisp monochrome template icons
+    property bool trayCollapsed: false        // hide secondary tray icons behind the collapse toggle
     property real barBgOpacity: 0.10          // fill of the separate "macbarbg" layer (0 = layer hidden). Must stay above the layerrule's ignore_alpha (0.05) for Hyprland to blur it
     property bool glassRealtime: false        // live-capture every window all the time; off by default now that popovers refract a screen snapshot       // keep every window capture live all the time (no wallpaper-first delay when a popover opens)
     // Animated wallpaper inside the Liquid Glass (bar, Dock, widgets, Settings): OFF by default. Off = no video decoder exists at all and the
@@ -335,7 +337,7 @@ Scope {
     property var devProjects: []
 
     readonly property var settingKeys: ["barEnabled", "darkMode", "appearanceMode", "accent", "fontFamily", "barHeight", "glassOpacity",
-        "barStyle", "barGlass", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
+        "barStyle", "barGlass", "barSolidBlack", "trayMonochrome", "trayCollapsed", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
         "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotSave", "screenshotClipboard", "screenshotNotify", "ccControls", "ccPos", "ccSizes", "ccMigRec", "ccMigPods", "ccMigAirdrop", "airdropEnabled", "airdropTrusted", "podsCacheLeft", "podsCacheRight", "podsCacheCase", "podsCacheAt", "podsAutoPopup", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
@@ -558,8 +560,9 @@ Scope {
         return sz[0] + "×" + sz[1];
     }
     function ccBarWidgetFor(id) {
-        if (id === "wifi" || id === "bluetooth") return id;
+        if (id === "wifi" || id === "bluetooth" || id === "nowplaying") return id;
         if (id === "sound") return "volume";
+        if (id === "keepawake") return "keepAwake";
         return "";
     }
 
@@ -591,7 +594,7 @@ Scope {
     // light/dark by itself. Menus and Spotlight keep their glass tint but flip their text when the measured backdrop would make the
     // normal colour unreadable (bgTone). Colours cross-fade (ptk / btk: 1 = white text, 0 = dark text).
     property int barTone: 0                   // measured behind the bar strip: 1 bright, -1 dark, 0 not measured yet
-    readonly property bool barDarkScrim: effDark && ((barGlass && liquidActive && !nativeBackdrop) || barBgOpacity > 0.001)
+    readonly property bool barDarkScrim: barSolidBlack || (effDark && ((barGlass && liquidActive && !nativeBackdrop) || barBgOpacity > 0.001))
     readonly property bool barTextDark: barDarkScrim ? false : (barTone === 1 ? true : (barTone === -1 ? false : !darkMode))
     property real btk: barTextDark ? 0 : 1
     Behavior on btk { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
@@ -917,10 +920,14 @@ Scope {
                 circ(7.6, 7.6, 4.8); ctx.stroke();
                 line(11.2, 11.2, 15.4, 15.4);
             } else if (k === "cc") {
-                rrect(2, 3, 14, 5.2, 2.6); ctx.stroke();
-                circ(12.4, 5.6, 1.5); ctx.fill();
-                rrect(2, 9.8, 14, 5.2, 2.6); ctx.stroke();
-                circ(5.6, 12.4, 1.5); ctx.fill();
+                // Authentic macOS switch.2: top capsule outlined (knob right), bottom capsule filled (knob left cut out)
+                ctx.lineWidth = 1.3;
+                rrect(2.2, 3.0, 13.6, 5.2, 2.6); ctx.stroke();
+                circ(13.0, 5.6, 1.55); ctx.fill();
+                rrect(2.2, 9.8, 13.6, 5.2, 2.6); ctx.fill();
+                ctx.globalCompositeOperation = "destination-out";
+                circ(5.0, 12.4, 1.55); ctx.fill();
+                ctx.globalCompositeOperation = "source-over";
             } else if (k === "volume") {
                 poly([2.2, 7, 5.4, 7, 9.2, 3.6, 9.2, 14.4, 5.4, 11, 2.2, 11], true);
                 ctx.beginPath(); ctx.arc(9.2, 9, 4.4, -0.62, 0.62); ctx.stroke();
@@ -1046,6 +1053,39 @@ Scope {
             } else if (k === "pencil") {
                 poly([3.2, 14.8, 4.0, 11.4, 12.2, 3.2, 14.8, 5.8, 6.6, 14.0], false);
                 line(10.6, 4.8, 13.2, 7.4);
+            } else if (k === "playcircle") {
+                // macOS Now Playing menu bar glyph: clean ring with centered play triangle
+                ctx.lineWidth = 1.35;
+                circ(9, 9, 6.7); ctx.stroke();
+                rpoly([7.4, 5.8, 12.6, 9, 7.4, 12.2], 0.45);
+            } else if (k === "screenshare") {
+                // macOS Screen Sharing / presenting pill icon: display + presenter silhouette
+                ctx.lineWidth = 1.35;
+                rrect(2.0, 3.2, 14.0, 9.8, 1.8); ctx.stroke();
+                line(5.2, 15.2, 10.0, 15.2);
+                circ(12.2, 9.1, 1.65); ctx.fill();
+                ctx.beginPath();
+                ctx.arc(12.2, 13.7, 2.7, PI * 1.05, PI * 1.95, false);
+                ctx.closePath(); ctx.fill();
+            } else if (k === "user") {
+                // macOS Fast User Switching silhouette
+                circ(9, 6.0, 2.9); ctx.fill();
+                ctx.beginPath();
+                ctx.arc(9, 15.6, 5.6, PI * 1.08, PI * 1.92, false);
+                ctx.closePath(); ctx.fill();
+            } else if (k === "coffee_solid") {
+                // Amphetamine-style steaming espresso cup & saucer
+                ctx.lineWidth = 1.35;
+                ctx.beginPath();
+                ctx.moveTo(3.4, 7.2); ctx.lineTo(12.2, 7.2); ctx.lineTo(11.8, 11.1);
+                ctx.quadraticCurveTo(11.4, 13.5, 7.8, 13.5);
+                ctx.quadraticCurveTo(4.2, 13.5, 3.8, 11.1);
+                ctx.closePath(); ctx.fill();
+                ctx.beginPath(); ctx.arc(12.2, 9.7, 2.0, -PI * 0.48, PI * 0.48); ctx.stroke();
+                line(2.8, 15.0, 13.2, 15.0);
+                ctx.lineWidth = 1.25;
+                ctx.beginPath(); ctx.moveTo(6.0, 5.2); ctx.quadraticCurveTo(5.3, 3.8, 6.4, 2.4); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(9.4, 5.2); ctx.quadraticCurveTo(8.7, 3.8, 9.8, 2.4); ctx.stroke();
             } else if (k.indexOf("m_") === 0) {
                 // ── Apple-menu icons (drawn after the macOS ones; 18x18 grid, 1.5 px strokes) ──
                 ctx.lineWidth = 1.4;
@@ -2044,7 +2084,10 @@ Scope {
         var d = clock.date;
         var tf = root.use24h ? (root.showSeconds ? "HH:mm:ss" : "HH:mm") : (root.showSeconds ? "h:mm:ss AP" : "h:mm AP");
         var t = Qt.formatDateTime(d, tf);
-        return root.showDate ? I18n.locale().toString(d, "ddd d MMM") + "  " + t : t;
+        if (!root.showDate) return t;
+        var ds = I18n.locale().toString(d, "ddd d MMM").replace(/\./g, "");
+        if (ds.length > 0) ds = ds.charAt(0).toUpperCase() + ds.slice(1);
+        return ds + " " + t;
     }
 
     // active app
@@ -2069,10 +2112,13 @@ Scope {
     property var nativeActiveWin: null
     readonly property var activeWin: macWm.provider === "hyprland"
         ? nativeActiveWin : macWm.focusedClient
+    readonly property int activePid: (activeWin && activeWin.pid) ? Number(activeWin.pid) : 0
     function refreshActive() {
         if (macWm.provider === "hyprland" && !awProc.running) awProc.running = true
     }
     onActiveTlChanged: { refreshActive(); swTrack(); }
+    onActivePidChanged: syncAppMenuFocus()
+    onActiveAppIdChanged: syncAppMenuFocus()
     Process {
         id: awProc
         command: ["hyprctl", "-j", "activewindow"]
@@ -2084,15 +2130,150 @@ Scope {
             }
         }
     }
-    readonly property var menuTitles: [
-        { id: "apple", label: "" },
-        { id: "app", label: appName, bold: true },
-        { id: "file", label: I18n.tr("File") },
-        { id: "edit", label: I18n.tr("Edit") },
-        { id: "view", label: I18n.tr("View") },
-        { id: "window", label: I18n.tr("Window") },
-        { id: "help", label: I18n.tr("Help") }
-    ]
+
+    // ── Global Menu (com.canonical.AppMenu.Registrar + com.canonical.dbusmenu) ──
+    property var dbusMenuTitles: []
+    property int dbusMenuPid: 0
+    property string dbusMenuService: ""
+    property string dbusMenuPath: ""
+    property var dbusSubmenuCache: ({})
+    signal dbusSubmenuReady(string menuKey)
+
+    function trMenuLabel(lbl) {
+        var s = String(lbl || "");
+        if (s === "") return "";
+        var norm = s.replace(/\.\.\.$/, "\u2026");
+        var t = I18n.tr(norm);
+        if (t !== norm) return t;
+        return I18n.tr(s);
+    }
+    function sendAppMenuCmd(obj) {
+        if (!appMenuDaemon.running) return;
+        try { appMenuDaemon.write(JSON.stringify(obj) + "\n"); } catch (e) {}
+    }
+    function syncAppMenuFocus() {
+        if (root.launcherOnly || !root.barEnabled) return;
+        sendAppMenuCmd({ cmd: "focus", pid: root.activePid, appId: root.activeAppId });
+    }
+    function activateDbusMenuItem(service, path, itemId) {
+        sendAppMenuCmd({ cmd: "activate", service: service, path: path, id: itemId });
+    }
+    function convertDbusItems(rawItems, service, path) {
+        var out = [];
+        if (!rawItems || !rawItems.length) return out;
+        for (var i = 0; i < rawItems.length; i++) {
+            var it = rawItems[i];
+            if (!it) continue;
+            if (it.kind === "sep") {
+                out.push(msep());
+            } else if (it.kind === "sub") {
+                var sub = msub(trMenuLabel(it.label), convertDbusItems(it.items || [], service, path));
+                if (it.disabled) sub.disabled = true;
+                out.push(sub);
+            } else if (it.kind === "item") {
+                (function (entry) {
+                    var obj = {
+                        kind: "item",
+                        label: root.trMenuLabel(entry.label),
+                        shortcut: entry.shortcut || "",
+                        run: function () { root.activateDbusMenuItem(service, path, entry.dbusId); }
+                    };
+                    if (entry.checked !== undefined) obj.checked = !!entry.checked;
+                    if (entry.disabled) obj.disabled = true;
+                    out.push(obj);
+                })(it);
+            }
+        }
+        return out;
+    }
+    function requestDbusSubmenu(menuKey) {
+        if (!menuKey || menuKey.indexOf("dbus:") !== 0) return;
+        var itemId = Number(menuKey.substring(5));
+        if (!(itemId > 0) || !dbusMenuService || !dbusMenuPath) return;
+        sendAppMenuCmd({ cmd: "open", service: dbusMenuService, path: dbusMenuPath, id: itemId });
+    }
+    function onAppMenuLine(line) {
+        var s = String(line || "").trim();
+        if (!s) return;
+        var msg = null;
+        try { msg = JSON.parse(s); } catch (e) { return; }
+        if (!msg || !msg.event) return;
+        if (msg.event === "ready") {
+            syncAppMenuFocus();
+        } else if (msg.event === "menus") {
+            if (msg.kind === "dbusmenu" && msg.titles && msg.titles.length > 0) {
+                dbusMenuPid = Number(msg.pid) || 0;
+                dbusMenuService = String(msg.service || "");
+                dbusMenuPath = String(msg.path || "");
+                dbusMenuTitles = msg.titles;
+                dbusSubmenuCache = ({});
+            } else {
+                dbusMenuPid = 0;
+                dbusMenuService = "";
+                dbusMenuPath = "";
+                dbusMenuTitles = [];
+                dbusSubmenuCache = ({});
+            }
+        } else if (msg.event === "submenu") {
+            var mk = String(msg.menuKey || ("dbus:" + msg.id));
+            var items = convertDbusItems(msg.items || [], String(msg.service || dbusMenuService), String(msg.path || dbusMenuPath));
+            var next = Object.assign({}, dbusSubmenuCache);
+            next[mk] = items;
+            dbusSubmenuCache = next;
+            dbusSubmenuReady(mk);
+        }
+    }
+    Process {
+        id: appMenuDaemon
+        running: !root.launcherOnly && root.barEnabled
+        command: ["/usr/bin/python3", "-B", "-u", decodeURIComponent(Qt.resolvedUrl("gokko-appmenu.py").toString().replace(/^file:\/\//, ""))]
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => root.onAppMenuLine(line)
+        }
+        onExited: if (!root.launcherOnly && root.barEnabled) appMenuRestartT.restart()
+    }
+    Timer {
+        id: appMenuRestartT
+        interval: 2500
+        repeat: false
+        onTriggered: if (!root.launcherOnly && root.barEnabled && !appMenuDaemon.running) appMenuDaemon.running = true
+    }
+
+    readonly property var menuTitles: {
+        var out = [
+            { id: "apple", label: "" },
+            { id: "app", label: appName, bold: true }
+        ];
+        if (dbusMenuTitles && dbusMenuTitles.length > 0 && activePid > 0 && dbusMenuPid === activePid) {
+            for (var i = 0; i < dbusMenuTitles.length; i++) {
+                var dm = dbusMenuTitles[i];
+                out.push({ id: dm.id, dbusId: dm.dbusId, label: trMenuLabel(dm.label) });
+            }
+            return out;
+        }
+        var kind = appKind(activeAppId.toLowerCase());
+        out.push({ id: "file", label: I18n.tr("File") });
+        out.push({ id: "edit", label: I18n.tr("Edit") });
+        if (kind === "editor") {
+            out.push({ id: "selection", label: I18n.tr("Selection") });
+            out.push({ id: "view", label: I18n.tr("View") });
+            out.push({ id: "go", label: I18n.tr("Go") });
+            out.push({ id: "run", label: I18n.tr("Run") });
+            out.push({ id: "terminal", label: I18n.tr("Terminal") });
+        } else if (kind === "browser") {
+            out.push({ id: "view", label: I18n.tr("View") });
+            out.push({ id: "tabs", label: I18n.tr("Tabs") });
+            out.push({ id: "history", label: I18n.tr("History") });
+            out.push({ id: "bookmarks", label: I18n.tr("Bookmarks") });
+            out.push({ id: "profiles", label: I18n.tr("Profiles") });
+        } else {
+            out.push({ id: "view", label: I18n.tr("View") });
+        }
+        out.push({ id: "window", label: I18n.tr("Window") });
+        out.push({ id: "help", label: I18n.tr("Help") });
+        return out;
+    }
 
     // audio
     readonly property var sink: Pipewire.defaultAudioSink
@@ -2890,6 +3071,7 @@ Scope {
     property double podsLastAutoPopupMs: 0
     property bool podsBleLidKnown: false
     property bool podsBleLidOpen: false
+    property bool podsHasOff: true
     property bool podsHasAnc: true
     property bool podsHasTransp: true
     property bool podsHasAdaptive: true
@@ -2918,6 +3100,15 @@ Scope {
         ? (podsChgCase || (podsBleChgFresh && podsBleChgCase))
         : (podsBatSource === "ble" && podsBleChgCase)
 
+    function podsAvailableModes() {
+        if (!root.podsHasAnc) return [];
+        var m = [];
+        if (root.podsHasOff) m.push("off");
+        m.push("anc");
+        if (root.podsHasTransp) m.push("transparency");
+        if (root.podsHasAdaptive) m.push("adaptive");
+        return m;
+    }
     function podsModeLabel(m, shortForm) {
         if (m === "anc") return shortForm ? I18n.tr("ANC") : I18n.tr("Noise Cancellation");
         if (m === "transparency") return shortForm ? I18n.tr("Transp.") : I18n.tr("Transparency");
@@ -3017,6 +3208,8 @@ Scope {
         if (d.capabilities) {
             var c = d.capabilities;
             if (c.model) root.podsModel = String(c.model);
+            if (c.has_off !== undefined) root.podsHasOff = !!c.has_off;
+            else if (c.model) root.podsHasOff = String(c.model) !== "pro3";
             if (c.has_anc !== undefined) root.podsHasAnc = !!c.has_anc;
             if (c.has_transparency !== undefined) root.podsHasTransp = !!c.has_transparency;
             if (c.has_adaptive !== undefined) root.podsHasAdaptive = !!c.has_adaptive;
@@ -3104,6 +3297,10 @@ Scope {
                 root.podsBleLidOpen = lidNow;
                 root.podsBleLidKnown = true;
             }
+            if (!root.podsConnected) {
+                if (obj.left_in_ear !== undefined) root.podsEarLeft = obj.left_in_ear ? "in_ear" : "out";
+                if (obj.right_in_ear !== undefined) root.podsEarRight = obj.right_in_ear ? "in_ear" : "out";
+            }
             if (!root.podsConnected && (root.podsBleLeft >= 0 || root.podsBleRight >= 0 || root.podsBleCase >= 0))
                 _savePodsCache(root.podsBleLeft, root.podsBleRight, root.podsBleCase, false);
         } catch (e) { }
@@ -3173,6 +3370,7 @@ Scope {
     }
     function setPodsMode(m) {
         if (!root.podsConnected || !root.podsDaemonUp) return;
+        if (m === "off" && !root.podsHasOff) return;
         root.podsMode = m;
         runPodCmd(["mode", m]);
     }
@@ -3593,6 +3791,17 @@ Scope {
             Quickshell.execDetached(["nautilus", outDir]);
         }
         root.airdropIncoming = null;
+    }
+
+    function quickLookAirdropSaved() {
+        if (!root.airdropIncoming || root.airdropIncoming.kind !== "saved") return;
+        airdropSavedHideT.stop();
+        var paths = root.airdropIncoming.paths || [];
+        root.airdropIncoming = null;
+        if (paths.length > 0 && root.hub && root.hub.quickLook) {
+            if (paths.length === 1) root.hub.quickLook.open(paths[0]);
+            else root.hub.quickLook.openList(paths, 0);
+        }
     }
 
     function declineAirdrop() {
@@ -4209,7 +4418,7 @@ Scope {
         if (any(["kitty", "alacritty", "foot", "wezterm", "ghostty", "konsole", "terminal", "xterm", "urxvt", "terminator", "tilix", "ptyxis"])) return "terminal";
         if (c === "zen" || any(["firefox", "chromium", "chrome", "brave", "zen-browser", "zen_browser", "vivaldi", "librewolf", "floorp", "waterfox", "opera", "epiphany", "falkon", "helium", "thorium", "microsoft-edge", "qutebrowser"])) return "browser";
         if (any(["nautilus", "dolphin", "thunar", "nemo", "pcmanfm", "caja", "krusader"])) return "files";
-        if (any(["code", "codium", "cursor", "dev.zed", "kate", "gedit", "sublime", "geany", "neovide", "emacs", "jetbrains", "pycharm", "intellij", "clion", "webstorm"])) return "editor";
+        if (any(["code", "codium", "cursor", "antigravity", "dev.zed", "kate", "gedit", "sublime", "geany", "neovide", "emacs", "jetbrains", "pycharm", "intellij", "clion", "webstorm"])) return "editor";
         return "";
     }
     function shot(region) {      // "" = whole screen, "sel" = pick an area (frozen-screen picker), otherwise "x,y WxH"
@@ -5038,6 +5247,11 @@ Scope {
 
     function menuModelFor(name) {
         var m = [], i;
+        if (String(name || "").indexOf("dbus:") === 0) {
+            var cached = dbusSubmenuCache[name];
+            if (cached && cached.length > 0) return cached;
+            return [dis(mi("Loading\u2026", "", function () {}), true)];
+        }
         if (name === "apple") {
             m.push(ico(mi("About This Linux", "", function () {
                 if (hub && hub.about) hub.about.open();
@@ -5085,6 +5299,20 @@ Scope {
                 if (!has) {
                     m.push(mi("New Terminal", "", function () { sh(terminal); }));
                     m.push(mi("New Files Window", "", function () { sh(filesCmd); }));
+                } else if (editor) {
+                    m.push(mi("New Text File", "Ctrl+N", keys(["ctrl"], "n")));
+                    m.push(mi("New Window", "Ctrl+Shift+N", keys(["ctrl", "shift"], "n")));
+                    m.push(msep());
+                    m.push(mi("Open File\u2026", "Ctrl+O", keys(["ctrl"], "o")));
+                    m.push(mi("Open Recent", "Ctrl+R", keys(["ctrl"], "r")));
+                    m.push(msep());
+                    m.push(mi("Save", "Ctrl+S", keys(["ctrl"], "s")));
+                    m.push(mi("Save As\u2026", "Ctrl+Shift+S", keys(["ctrl", "shift"], "s")));
+                    m.push(msep());
+                    m.push(mi("Preferences\u2026", "Ctrl+,", keys(["ctrl"], "comma")));
+                    m.push(msep());
+                    m.push(mi("Close Editor", "Ctrl+W", keys(["ctrl"], "w")));
+                    m.push(mi("Close Window", "", disp('hl.dsp.window.close()')));
                 } else {
                     m.push(mi("New Window", "", function () { root.launchActive(); }));
                     if (browser) {
@@ -5189,6 +5417,75 @@ Scope {
                         m.push(mchk(t, "", w.activated, function () { w.activate(); }));
                     })(tls[i]);
                 }
+            } else if (name === "tabs") {
+                m.push(mi("New Tab", "Ctrl+T", keys(["ctrl"], "t")));
+                m.push(mi("Reopen Closed Tab", "Ctrl+Shift+T", keys(["ctrl", "shift"], "t")));
+                m.push(msep());
+                m.push(mi("Next Tab", "Ctrl+Tab", keys(["ctrl"], "Tab")));
+                m.push(mi("Previous Tab", "Ctrl+Shift+Tab", keys(["ctrl", "shift"], "Tab")));
+                m.push(msep());
+                m.push(mi("Close Tab", "Ctrl+W", keys(["ctrl"], "w")));
+            } else if (name === "history") {
+                m.push(mi("Back", "Alt+Left", keys(["alt"], "Left")));
+                m.push(mi("Forward", "Alt+Right", keys(["alt"], "Right")));
+                m.push(msep());
+                m.push(mi("Reopen Closed Tab", "Ctrl+Shift+T", keys(["ctrl", "shift"], "t")));
+                m.push(mi("Show Full History", "Ctrl+H", keys(["ctrl"], "h")));
+            } else if (name === "bookmarks") {
+                m.push(mi("Bookmark This Tab\u2026", "Ctrl+D", keys(["ctrl"], "d")));
+                m.push(mi("Show Bookmarks Bar", "Ctrl+Shift+B", keys(["ctrl", "shift"], "b")));
+                m.push(msep());
+                m.push(mi("Bookmark Manager", "Ctrl+Shift+O", keys(["ctrl", "shift"], "o")));
+            } else if (name === "profiles") {
+                m.push(mi("New Profile Window", "Ctrl+Shift+M", keys(["ctrl", "shift"], "m")));
+                m.push(mi("New Private Window", "Ctrl+Shift+N", keys(["ctrl", "shift"], "n")));
+                m.push(msep());
+                m.push(mi("Manage Profiles\u2026", "", keys(["ctrl", "shift"], "m")));
+            } else if (name === "selection") {
+                m.push(mi("Select All", "Ctrl+A", keys(["ctrl"], "a")));
+                m.push(mi("Expand Selection", "Shift+Alt+Right", keys(["shift", "alt"], "Right")));
+                m.push(mi("Shrink Selection", "Shift+Alt+Left", keys(["shift", "alt"], "Left")));
+                m.push(msep());
+                m.push(mi("Copy Line Up", "Ctrl+Shift+Alt+Up", keys(["ctrl", "shift", "alt"], "Up")));
+                m.push(mi("Copy Line Down", "Ctrl+Shift+Alt+Down", keys(["ctrl", "shift", "alt"], "Down")));
+                m.push(mi("Move Line Up", "Alt+Up", keys(["alt"], "Up")));
+                m.push(mi("Move Line Down", "Alt+Down", keys(["alt"], "Down")));
+                m.push(msep());
+                m.push(mi("Add Next Occurrence", "Ctrl+D", keys(["ctrl"], "d")));
+                m.push(mi("Select All Occurrences", "Ctrl+Shift+L", keys(["ctrl", "shift"], "l")));
+            } else if (name === "go") {
+                m.push(mi("Back", "Ctrl+Alt+-", keys(["ctrl", "alt"], "minus")));
+                m.push(mi("Forward", "Ctrl+Shift+-", keys(["ctrl", "shift"], "minus")));
+                m.push(msep());
+                m.push(mi("Command Palette\u2026", "Ctrl+Shift+P", keys(["ctrl", "shift"], "p")));
+                m.push(mi("Go to File\u2026", "Ctrl+P", keys(["ctrl"], "p")));
+                m.push(mi("Go to Symbol in Workspace\u2026", "Ctrl+T", keys(["ctrl"], "t")));
+                m.push(mi("Go to Symbol in Editor\u2026", "Ctrl+Shift+O", keys(["ctrl", "shift"], "o")));
+                m.push(mi("Go to Line/Column\u2026", "Ctrl+G", keys(["ctrl"], "g")));
+                m.push(msep());
+                m.push(mi("Go to Definition", "F12", keys([], "F12")));
+                m.push(mi("Next Problem", "F8", keys([], "F8")));
+            } else if (name === "run") {
+                m.push(mi("Start Debugging", "F5", keys([], "F5")));
+                m.push(mi("Run Without Debugging", "Ctrl+F5", keys(["ctrl"], "F5")));
+                m.push(mi("Stop Debugging", "Shift+F5", keys(["shift"], "F5")));
+                m.push(mi("Restart Debugging", "Ctrl+Shift+F5", keys(["ctrl", "shift"], "F5")));
+                m.push(msep());
+                m.push(mi("Toggle Breakpoint", "F9", keys([], "F9")));
+            } else if (name === "terminal") {
+                m.push(mi("New Terminal", "Ctrl+Shift+`", keys(["ctrl", "shift"], "grave")));
+                m.push(mi("Split Terminal", "Ctrl+Shift+5", keys(["ctrl", "shift"], "5")));
+                m.push(msep());
+                m.push(mi("Toggle Terminal", "Ctrl+`", keys(["ctrl"], "grave")));
+                m.push(mi("Run Build Task\u2026", "Ctrl+Shift+B", keys(["ctrl", "shift"], "b")));
+            } else if (name === "user") {
+                var uname = Quickshell.env("USER") || "User";
+                m.push(dis(mi(uname, "", function () {}), true));
+                m.push(msep());
+                m.push(ico(mi("Lock Screen", "", function () { root.lockScreen(); }), "m_lock"));
+                m.push(ico(mc("Log Out\u2026", function () { root.logOut(); }), "m_logout"));
+                m.push(msep());
+                m.push(ico(mi("Users & Groups", "", function () { root.openSettings("users"); }), "gear"));
             } else if (name === "help") {
                 m.push(mi("Search\u2026", "", function () { root.search(); }));
                 if (has) m.push(mi(n + " Help", "", function () { root.helpFor(id, n); }));
@@ -6544,7 +6841,7 @@ Scope {
         PanelWindow {
             id: barBgWin
             screen: perScreen.modelData
-            visible: !root.launcherOnly && !(root.nativeBackdrop) && root.barBgOpacity > 0.001
+            visible: !root.launcherOnly && !root.barSolidBlack && !(root.nativeBackdrop) && root.barBgOpacity > 0.001
             anchors { left: true; right: true; top: true }
             implicitHeight: root.barHeight
             color: "transparent"
@@ -6835,8 +7132,15 @@ Scope {
                 Connections {
                     target: root
                     function onActiveWinChanged() {
-                        if (ui.isMenu) {
+                        if (ui.isMenu && ui.pop.indexOf("dbus:") !== 0) {
                             ui.menuModel = root.menuModelFor(ui.pop);
+                            ui.subMenuModel = [];
+                            ui.subMenuLabel = "";
+                        }
+                    }
+                    function onDbusSubmenuReady(menuKey) {
+                        if (ui.pop === menuKey) {
+                            ui.menuModel = root.menuModelFor(menuKey);
                             ui.subMenuModel = [];
                             ui.subMenuLabel = "";
                         }
@@ -6853,7 +7157,7 @@ Scope {
                     }
                     return any ? Qt.rect(x0 - 64, y0 - 64, x1 - x0 + 128, y1 - y0 + 128) : Qt.rect(0, 0, 0, 0);
                 }
-                readonly property bool isMenu: ["apple", "app", "file", "edit", "view", "window", "help"].indexOf(pop) >= 0
+                readonly property bool isMenu: pop.indexOf("dbus:") === 0 || ["apple", "app", "file", "edit", "view", "tabs", "history", "bookmarks", "profiles", "selection", "go", "run", "terminal", "window", "help", "user"].indexOf(pop) >= 0
                 readonly property bool anyVisible: menuPop.visible || subMenuPop.visible || cc.visible || cal.visible || wifiPop.visible || btPop.visible || batPop.visible || notifPop.visible || toastArea.visible || volPop.visible || kbPop.visible
                 onAnyVisibleChanged: root.popCount += (anyVisible ? 1 : -1)
                 onPopChanged: {
@@ -6935,8 +7239,10 @@ Scope {
                     if (pop === name) { pop = ""; return; }
                     if (name === "spot") { spCalm = spReqCalm; spReqCalm = false; }
                     menuX = x;
-                    if (["apple", "app", "file", "edit", "view", "window", "help"].indexOf(name) >= 0) {
+                    var menuOpen = name.indexOf("dbus:") === 0 || ["apple", "app", "file", "edit", "view", "tabs", "history", "bookmarks", "profiles", "selection", "go", "run", "terminal", "window", "help", "user"].indexOf(name) >= 0;
+                    if (menuOpen) {
                         root.refreshActive();
+                        if (name.indexOf("dbus:") === 0) root.requestDbusSubmenu(name);
                         menuModel = root.menuModelFor(name);
                         subMenuModel = [];
                         subMenuLabel = "";
@@ -6948,6 +7254,7 @@ Scope {
                 function hoverPop(name, x) {
                     if (!isMenu || name === pop) return;
                     menuX = x;
+                    if (name.indexOf("dbus:") === 0) root.requestDbusSubmenu(name);
                     menuModel = root.menuModelFor(name);
                     subMenuModel = [];
                     subMenuLabel = "";
@@ -7308,7 +7615,7 @@ Scope {
                 // Settings → Menu Bar → "Liquid Glass bar". Sits under every bar item.
                 LGlass {
                     id: barGlassStrip
-                    visible: !root.launcherOnly && root.barGlass && root.liquidActive && !(root.nativeBackdrop)
+                    visible: !root.launcherOnly && !root.barSolidBlack && root.barGlass && root.liquidActive && !(root.nativeBackdrop)
                     x: 0; y: 0
                     width: ui.width
                     height: root.barHeight
@@ -7328,19 +7635,63 @@ Scope {
                     onShaderError: root.glassState = "failed"
                 }
 
-                // Smoked dark-glass scrim over barGlassStrip in dark mode so bright wallpaper top edges
-                // never wash out the menu bar or lower text/icon contrast, while keeping subtle glass depth.
+                // Pure solid black macOS notched-bar strip or smoked dark-glass scrim over barGlassStrip.
                 Rectangle {
                     id: barDarkOverlay
-                    visible: !root.launcherOnly && root.effDark && (barGlassStrip.visible || (!(root.barGlass && root.liquidActive) && root.barBgOpacity > 0.001))
+                    visible: !root.launcherOnly && (root.barSolidBlack || (root.effDark && (barGlassStrip.visible || (!(root.barGlass && root.liquidActive) && root.barBgOpacity > 0.001))))
                     x: 0; y: 0
                     width: ui.width
                     height: root.barHeight
-                    color: Qt.rgba(0.06, 0.06, 0.08, barGlassStrip.visible ? Math.max(0.58, Math.min(0.76, 0.48 + root.barBgOpacity)) : 0)
+                    color: root.barSolidBlack
+                        ? "#000000"
+                        : Qt.rgba(0.06, 0.06, 0.08, barGlassStrip.visible ? Math.max(0.58, Math.min(0.76, 0.48 + root.barBgOpacity)) : 0)
                     Rectangle {
+                        visible: !root.barSolidBlack
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         height: 1
                         color: Qt.rgba(1, 1, 1, 0.10)
+                    }
+                }
+                // Subtle macOS concave top-left & top-right black corner curves beneath the solid black bar
+                Canvas {
+                    id: barCornerLeft
+                    visible: !root.launcherOnly && root.barEnabled && root.barSolidBlack
+                    z: 19
+                    x: 0; y: root.barHeight
+                    width: 10; height: 10
+                    antialiasing: true
+                    onVisibleChanged: if (visible) requestPaint()
+                    onPaint: {
+                        var ctx = getContext("2d");
+                        ctx.reset();
+                        ctx.fillStyle = "#000000";
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(width, 0);
+                        ctx.arcTo(0, 0, 0, height, width);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
+                Canvas {
+                    id: barCornerRight
+                    visible: !root.launcherOnly && root.barEnabled && root.barSolidBlack
+                    z: 19
+                    x: ui.width - width; y: root.barHeight
+                    width: 10; height: 10
+                    antialiasing: true
+                    onVisibleChanged: if (visible) requestPaint()
+                    onPaint: {
+                        var ctx = getContext("2d");
+                        ctx.reset();
+                        ctx.fillStyle = "#000000";
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(width, 0);
+                        ctx.lineTo(width, height);
+                        ctx.arcTo(width, 0, 0, 0, width);
+                        ctx.closePath();
+                        ctx.fill();
                     }
                 }
 
@@ -7434,7 +7785,7 @@ Scope {
                     // ── left: Apple menu + app menus ──
                     Row {
                         id: leftRow
-                        x: 8
+                        x: 12
                         height: 28
                         anchors.verticalCenter: parent.verticalCenter
                         transformOrigin: Item.Left
@@ -7448,7 +7799,7 @@ Scope {
                                 required property var modelData
                                 readonly property bool open: ui.pop === modelData.id
                                 readonly property bool activeApp: modelData.id === "app"
-                                width: modelData.id === "apple" ? 30 : tl.implicitWidth + 20
+                                width: modelData.id === "apple" ? 28 : tl.implicitWidth + 18
                                 height: 28
                                 Rectangle {
                                     anchors.centerIn: parent
@@ -7535,14 +7886,18 @@ Scope {
                                 }
                                 Text {
                                     id: tl
-                                    readonly property int labelWeight: mt.activeApp ? Font.DemiBold : Font.Normal
+                                    readonly property int labelWeight: mt.activeApp ? Font.Bold : Font.Medium
                                     visible: mt.modelData.id !== "apple"
                                     anchors.centerIn: parent
                                     text: I18n.tr(mt.modelData.label)
                                     color: bpal.fg
-                                    font.family: Fonts.forWeight(tl.labelWeight, mt.activeApp ? root.boldFontFamily : "Open Runde")
-                                    font.pixelSize: 14
+                                    font.family: root.fontForWeight(tl.labelWeight, root.fontFamily)
+                                    font.pixelSize: 13
                                     font.weight: tl.labelWeight
+                                    font.letterSpacing: mt.activeApp ? -0.1 : -0.05
+                                    font.hintingPreference: Font.PreferNoHinting
+                                    font.kerning: true
+                                    renderType: Text.QtRendering
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -7606,26 +7961,141 @@ Scope {
                         }
                     }
 
-                    // ── right: tray, status items, control center, clock ──
+                    // ── right: media, keep awake, screen share pill, tray, status items, control center, clock, privacy dot ──
                     Row {
                         id: rightRow
                         anchors.right: parent.right
-                        anchors.rightMargin: 6
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         height: 28
                         transformOrigin: Item.Right
                         scale: root.barWidgetScale
-                        spacing: 0
+                        spacing: 1
+
+                        // Now Playing quick icon (opens Control Center directly to the Now Playing page)
+                        Item {
+                            id: npBtn
+                            visible: root.barWidgetEnabled("nowplaying")
+                            width: visible ? 26 : 0; height: 28
+                            readonly property bool playing: !!root.player && root.player.isPlaying
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width - 2; height: parent.height - 6; radius: 6
+                                color: (ui.pop === "cc" && ui.ccPage === "media") || npMa.containsMouse ? bpal.hover : "transparent"
+                            }
+                            Glyph {
+                                anchors.centerIn: parent
+                                width: 15; height: 15
+                                kind: "playcircle"
+                                color: npBtn.playing ? bpal.fg : (root.player ? bpal.fg : bpal.fg2)
+                            }
+                            MouseArea {
+                                id: npMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    if (ui.pop === "cc" && ui.ccPage === "media") {
+                                        ui.pop = "";
+                                    } else if (ui.pop === "cc") {
+                                        ui.ccPage = "media";
+                                    } else {
+                                        ui.openPop("cc", 0);
+                                        ui.ccPage = "media";
+                                    }
+                                }
+                            }
+                        }
+
+                        // Keep Awake (Amphetamine-style coffee cup toggle)
+                        Item {
+                            id: awakeBtn
+                            visible: root.barWidgetEnabled("keepAwake")
+                            width: visible ? 26 : 0; height: 28
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width - 2; height: parent.height - 6; radius: 6
+                                color: awakeMa.containsMouse ? bpal.hover : "transparent"
+                            }
+                            Glyph {
+                                anchors.centerIn: parent
+                                width: 16; height: 16
+                                kind: "coffee_solid"
+                                color: root.keepAwake ? bpal.fg : bpal.fg2
+                                opacity: root.keepAwake ? 1.0 : 0.85
+                            }
+                            MouseArea {
+                                id: awakeMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    root.keepAwake = !root.keepAwake;
+                                    root.saveTimer.restart();
+                                }
+                            }
+                        }
+
+                        // Active Screen Sharing / Screen Recording pill (macOS indigo/purple badge)
+                        Item {
+                            id: sharePillBtn
+                            readonly property bool active: root.barWidgetEnabled("privacy") && (root.recording || root.privacy.share.length > 0)
+                            visible: active
+                            width: active ? 42 : 0; height: 28
+                            Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 34; height: 20; radius: 10
+                                color: sharePillMa.containsMouse ? "#7E8BF8" : "#6E7BF2"
+                                Glyph {
+                                    anchors.centerIn: parent
+                                    width: 14; height: 14
+                                    kind: "screenshare"
+                                    color: "#FFFFFF"
+                                }
+                            }
+                            MouseArea {
+                                id: sharePillMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    if (root.recording) root.toggleRecording();
+                                    else ui.openPop("cc", 0);
+                                }
+                            }
+                        }
+
+                        // Optional tray collapser (Ice / Bartender style)
+                        Item {
+                            id: trayToggleBtn
+                            visible: root.barWidgetEnabled("trayToggle") && root.showTray
+                            width: visible ? 22 : 0; height: 28
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width - 2; height: parent.height - 6; radius: 6
+                                color: trayToggleMa.containsMouse ? bpal.hover : "transparent"
+                            }
+                            Glyph {
+                                anchors.centerIn: parent
+                                width: 11; height: 11
+                                kind: root.trayCollapsed ? "chevL" : "chevR"
+                                color: bpal.fg2
+                            }
+                            MouseArea {
+                                id: trayToggleMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: { root.trayCollapsed = !root.trayCollapsed; root.saveTimer.restart(); }
+                            }
+                        }
 
                         // tray: rendered from the daemon-owned frame (shell.services Tray) instead
                         // of Quickshell's own SystemTray. Closed apps disappear from the frame, so
                         // icons no longer pile up in the bar, and a restarted app can reappear.
                         Repeater {
-                            model: root.showTray ? Shell.Tray.items : null
+                            model: (root.showTray && !root.trayCollapsed) ? Shell.Tray.items : null
                             delegate: Item {
                                 id: tray
                                 required property var modelData
-                                width: 26; height: 28
+                                width: 25; height: 28
 
                                 function iconSource(item) {
                                     if (item.iconPath)
@@ -7641,13 +8111,25 @@ Scope {
                                     color: trayArea.containsMouse ? bpal.hover : "transparent"
                                 }
                                 Image {
+                                    id: trayImg
                                     anchors.centerIn: parent
-                                    width: 16; height: 16
+                                    width: 15; height: 15
+                                    visible: !root.trayMonochrome
                                     source: tray.iconSource(tray.modelData)
                                     sourceSize: Qt.size(32, 32)
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
                                     asynchronous: true
+                                }
+                                MultiEffect {
+                                    anchors.fill: trayImg
+                                    source: trayImg
+                                    visible: root.trayMonochrome && trayImg.status === Image.Ready
+                                    saturation: -1.0
+                                    brightness: bpal.dark ? 0.24 : -0.22
+                                    contrast: 0.18
+                                    colorization: bpal.dark ? 0.55 : 0.0
+                                    colorizationColor: bpal.fg
                                 }
                                 MouseArea {
                                     id: trayArea
@@ -7668,6 +8150,25 @@ Scope {
                                     }
                                     onWheel: wheel => Shell.Tray.scroll(tray.modelData.service, wheel.angleDelta.y, "vertical")
                                 }
+                            }
+                        }
+
+                        // Fast User Switching / Profile silhouette
+                        Item {
+                            id: userBtn
+                            visible: root.barWidgetEnabled("user")
+                            width: visible ? 25 : 0; height: 28
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width - 2; height: parent.height - 6; radius: 6
+                                color: ui.pop === "user" || userMa.containsMouse ? bpal.hover : "transparent"
+                            }
+                            Glyph { anchors.centerIn: parent; width: 15; height: 15; kind: "user"; color: bpal.fg }
+                            MouseArea {
+                                id: userMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: ui.openPop("user", userBtn.mapToItem(ui, 0, 0).x)
                             }
                         }
 
@@ -7752,28 +8253,28 @@ Scope {
                                 }
                                 Item {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 25; height: 12
+                                    width: 24; height: 12
                                     Rectangle {
                                         id: bbody
-                                        width: 22; height: 12; radius: 3.5
+                                        width: 21; height: 12; radius: 3.5
                                         color: "transparent"
-                                        border.width: 1
-                                        border.color: bpal.fg2
+                                        border.width: 1.15
+                                        border.color: root.charging ? bpal.fg : bpal.fg2
                                         Rectangle {
                                             x: 1.5; y: 1.5
                                             width: Math.max(2, (parent.width - 3) * Math.min(1, root.batPct / 100))
                                             height: parent.height - 3
                                             radius: 2
-                                            color: root.charging ? "#30D158" : (root.batPct <= 15 ? "#FF453A" : bpal.fg)
+                                            color: root.batPct <= 15 && !root.charging ? "#FF453A" : bpal.fg
                                         }
                                     }
-                                    Rectangle { x: 23; y: 4; width: 2; height: 4; radius: 1; color: bpal.fg2 }
+                                    Rectangle { x: 22; y: 4; width: 2; height: 4; radius: 1; color: root.charging ? bpal.fg : bpal.fg2 }
                                     Glyph {
                                         visible: root.charging
                                         anchors.centerIn: bbody
-                                        width: 9; height: 9
+                                        width: 10; height: 10
                                         kind: "bolt"
-                                        color: bpal.dark ? "#111" : "#fff"
+                                        color: root.barSolidBlack ? "#000000" : (bpal.dark ? "#111111" : "#ffffff")
                                     }
                                 }
                             }
@@ -7825,41 +8326,20 @@ Scope {
                         Item {
                             id: ccBtn
                             visible: root.ccEnabled && root.barWidgetEnabled("controlCenter")
-                            // the widget grows to the right while a privacy dot is showing, so the dot sits beside the icon
-                            readonly property bool dotsOn: root.privacyAny && root.barWidgetEnabled("privacy")
-                            width: (root.ccEnabled && root.barWidgetEnabled("controlCenter")) ? 30 + (dotsOn ? ccDots.width + 2 : 0) : 0; height: 28
-                            Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            width: visible ? 28 : 0; height: 28
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: parent.width - 2; height: parent.height - 6; radius: 6
                                 color: ui.pop === "cc" ? bpal.hover : "transparent"
                             }
-                            Glyph { x: 7; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; kind: "cc"; color: bpal.fg }
-                            // privacy dots like macOS: orange = microphone, green = camera, purple = screen sharing / recording
-                            Row {
-                                id: ccDots
-                                visible: ccBtn.dotsOn
-                                x: 27
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 3
-                                Repeater {
-                                    model: root.privacyDots
-                                    delegate: Rectangle {
-                                        required property string modelData
-                                        width: 7; height: 7; radius: 3.5
-                                        color: modelData
-                                        border.width: 0.5
-                                        border.color: Qt.rgba(0, 0, 0, 0.35)
-                                    }
-                                }
-                            }
+                            Glyph { anchors.centerIn: parent; width: 15; height: 15; kind: "cc"; color: bpal.fg }
                             MouseArea { anchors.fill: parent; onClicked: ui.openPop("cc", 0) }
                         }
                         // clock
                         Item {
                             id: clockBtn
                             visible: root.barWidgetEnabled("clock")
-                            width: root.barWidgetEnabled("clock") ? clockText.implicitWidth + 16 : 0
+                            width: root.barWidgetEnabled("clock") ? clockText.implicitWidth + 14 : 0
                             height: 28
                             Rectangle {
                                 anchors.centerIn: parent
@@ -7871,17 +8351,46 @@ Scope {
                                 anchors.centerIn: parent
                                 text: root.clockText
                                 color: bpal.fg
-                                font.family: Fonts.forWeight(Font.DemiBold, root.boldFontFamily)
-                                font.pixelSize: 14
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: 0.1
-                                font.hintingPreference: Font.PreferNoHinting    // hinting snapped the x-height down and made the text look flat
+                                font.family: root.fontForWeight(Font.Medium, root.fontFamily)
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                font.letterSpacing: -0.05
+                                font.hintingPreference: Font.PreferNoHinting
                                 font.kerning: true
                                 renderType: Text.QtRendering
                                 verticalAlignment: Text.AlignVCenter
                                 anchors.verticalCenterOffset: 0.5
                             }
                             MouseArea { anchors.fill: parent; onClicked: ui.openPop("cal", 0) }
+                        }
+                        // macOS privacy indicator dot(s) to the right of the clock (green = camera, orange = microphone)
+                        Item {
+                            id: privacyTrail
+                            readonly property var trailDots: {
+                                var a = [];
+                                if (root.privacy.mic.length > 0) a.push("#FF9F0A");
+                                if (root.privacy.cam.length > 0) a.push("#30D158");
+                                return a;
+                            }
+                            readonly property bool shown: root.barWidgetEnabled("privacy") && trailDots.length > 0
+                            visible: shown
+                            width: shown ? privacyDotsRow.implicitWidth + 6 : 0
+                            height: 28
+                            Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            Row {
+                                id: privacyDotsRow
+                                anchors.centerIn: parent
+                                spacing: 3
+                                Repeater {
+                                    model: privacyTrail.trailDots
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        width: 6; height: 6; radius: 3
+                                        color: modelData
+                                    }
+                                }
+                            }
+                            MouseArea { anchors.fill: parent; onClicked: ui.openPop("cc", 0) }
                         }
                     }
                 }
@@ -8322,10 +8831,12 @@ Scope {
 
                         // macOS action buttons (adapts cleanly for files, plain text, and saved toast)
                         Row {
+                            id: adActionRow
                             width: parent.width
                             spacing: 6
+                            readonly property bool savedHasPaths: adModalCol.mode === "saved" && Boolean(root.airdropIncoming && root.airdropIncoming.paths && root.airdropIncoming.paths.length > 0)
                             Rectangle {
-                                width: adModalCol.mode === "saved" ? 96 : (adModalCol.showThirdBtn ? 82 : (parent.width - 6) / 2)
+                                width: adModalCol.mode === "saved" ? 84 : (adModalCol.showThirdBtn ? 82 : (parent.width - 6) / 2)
                                 height: 28; radius: 14
                                 color: adDecMa.containsMouse
                                     ? (root.effDark ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.14))
@@ -8339,7 +8850,16 @@ Scope {
                                 MouseArea { id: adDecMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.declineAirdrop() }
                             }
                             Rectangle {
-                                width: adModalCol.mode === "saved" ? (parent.width - 96 - 6) : (adModalCol.showThirdBtn ? 86 : (parent.width - 6) / 2)
+                                visible: adActionRow.savedHasPaths
+                                width: 32; height: 28; radius: 14
+                                color: adQlMa.containsMouse
+                                    ? (root.effDark ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.14))
+                                    : (root.effDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
+                                MacParts.MacGlyph { anchors.centerIn: parent; width: 14; height: 14; kind: "eye"; color: root.effDark ? "#FFFFFF" : "#111111" }
+                                MouseArea { id: adQlMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.quickLookAirdropSaved() }
+                            }
+                            Rectangle {
+                                width: adModalCol.mode === "saved" ? (parent.width - 84 - (adActionRow.savedHasPaths ? 32 + 12 : 6)) : (adModalCol.showThirdBtn ? 86 : (parent.width - 6) / 2)
                                 height: 28; radius: 14
                                 color: adAccMa.containsMouse ? Qt.lighter("#007AFF", 1.1) : "#007AFF"
                                 Text {
@@ -10522,11 +11042,11 @@ Scope {
                                     width: apTile.width - 20
                                     spacing: 4
                                     Repeater {
-                                        model: root.podsHasAdaptive ? ["off", "anc", "transparency", "adaptive"] : ["off", "anc", "transparency"]
+                                        model: root.podsAvailableModes()
                                         delegate: Rectangle {
                                             id: apBigModeBtn
                                             required property string modelData
-                                            readonly property int cnt: root.podsHasAdaptive ? 4 : 3
+                                            readonly property int cnt: Math.max(1, root.podsAvailableModes().length)
                                             readonly property bool active: root.podsMode === modelData
                                             width: (parent.width - (cnt - 1) * 4) / cnt
                                             height: 52; radius: 14
@@ -11163,8 +11683,9 @@ Scope {
                                             Repeater {
                                                 model: {
                                                     var arr = [];
-                                                    arr.push({ label: I18n.tr("Left"), pct: root.podsShowLeft, chg: root.podsShowChgLeft, ear: root.podsConnected ? root.podsEarLabel(root.podsEarLeft) : "" });
-                                                    arr.push({ label: I18n.tr("Right"), pct: root.podsShowRight, chg: root.podsShowChgRight, ear: root.podsConnected ? root.podsEarLabel(root.podsEarRight) : "" });
+                                                    var showEar = root.podsConnected || root.podsBatSource === "ble";
+                                                    arr.push({ label: I18n.tr("Left"), pct: root.podsShowLeft, chg: root.podsShowChgLeft, ear: showEar ? root.podsEarLabel(root.podsEarLeft) : "" });
+                                                    arr.push({ label: I18n.tr("Right"), pct: root.podsShowRight, chg: root.podsShowChgRight, ear: showEar ? root.podsEarLabel(root.podsEarRight) : "" });
                                                     if (root.podsHasCaseBat)
                                                         arr.push({ label: I18n.tr("Case"), pct: root.podsShowCase, chg: root.podsShowChgCase, ear: "" });
                                                     return arr;
@@ -11241,11 +11762,11 @@ Scope {
                                             width: parent.width
                                             spacing: 5
                                             Repeater {
-                                                model: root.podsHasAdaptive ? ["off", "anc", "transparency", "adaptive"] : ["off", "anc", "transparency"]
+                                                model: root.podsAvailableModes()
                                                 delegate: Rectangle {
                                                     id: apModeBtn
                                                     required property string modelData
-                                                    readonly property int cnt: root.podsHasAdaptive ? 4 : 3
+                                                    readonly property int cnt: Math.max(1, root.podsAvailableModes().length)
                                                     readonly property bool active: root.podsMode === modelData
                                                     width: (parent.width - (cnt - 1) * 5) / cnt
                                                     height: 48; radius: 12
@@ -12198,11 +12719,11 @@ Scope {
                                 Row {
                                     x: 8; y: 30; width: parent.width - 16; spacing: 4
                                     Repeater {
-                                        model: root.podsHasAdaptive ? ["off", "anc", "transparency", "adaptive"] : ["off", "anc", "transparency"]
+                                        model: root.podsAvailableModes()
                                         delegate: Rectangle {
                                             id: sndModeBtn
                                             required property string modelData
-                                            readonly property int cnt: root.podsHasAdaptive ? 4 : 3
+                                            readonly property int cnt: Math.max(1, root.podsAvailableModes().length)
                                             readonly property bool active: root.podsMode === modelData
                                             width: (parent.width - (cnt - 1) * 4) / cnt
                                             height: 36; radius: 10

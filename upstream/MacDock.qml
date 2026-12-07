@@ -99,6 +99,16 @@ Scope {
         Quickshell.execDetached(["hyprctl", "eval", "hl.monitor({ output = \"" + out + "\", mode = \"" + mode + "\", position = \"" + pos + "\", scale = " + sc + " })"]);
         monRefreshSoon.restart();
     }
+    function applyScale(out, sc) {
+        if (!modeControlSupported) return;
+        var m = null;
+        for (var i = 0; i < monList.length; i++) if (monList[i].name === out) m = monList[i];
+        if (!m) return;
+        var pos = m.x + "x" + m.y;
+        var mode = modeOf(m);
+        Quickshell.execDetached(["hyprctl", "eval", "hl.monitor({ output = \"" + out + "\", mode = \"" + mode + "\", position = \"" + pos + "\", scale = " + sc + " })"]);
+        monRefreshSoon.restart();
+    }
     Timer { id: monRefreshSoon; interval: 700; onTriggered: root.refreshMons() }
     // change a monitor's mode; it reverts by itself after 15 s unless kept
     function tryMode(out, mode) {
@@ -204,10 +214,9 @@ Scope {
     property string hideMode: "smart"
     property bool showTrash: true
     property string fontFamily: "Open Runde"  // bundled in assets/fonts (shell.qml loads it); falls back to the system font if missing
-    readonly property string boldFontFamily: hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold"
+    readonly property string boldFontFamily: fontFamily === "Open Runde" ? (hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold") : fontFamily
     // Open Runde: bold text uses its Semibold face; another selected font keeps its own family (and real bold weight)
-    function fontForWeight(weight, regularFamily) { return (Number(weight) >= Font.DemiBold && regularFamily === "Open Runde") ? boldFontFamily : regularFamily; }
-    onFontFamilyChanged: if (fontFamily.indexOf("Inter") === 0) fontFamily = "Open Runde"
+    function fontForWeight(weight, regularFamily) { return (Number(weight) >= Font.DemiBold && regularFamily === "Open Runde") ? (hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold") : regularFamily; }
     property bool magnificationEnabled: true
     property bool showLabels: true       // hover tooltips
     property bool showIndicators: true   // dots under running apps
@@ -272,6 +281,7 @@ Scope {
         required property var t
         property string title: ""
         property string subtitle: ""
+        property string valueText: ""
         property url iconSource: ""
         default property alias control: slot.data
         width: parent ? parent.width : 0
@@ -302,13 +312,34 @@ Scope {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, r.width - x - slot.width - 28)
             spacing: 2
-            Text {
+            Row {
                 width: parent.width
-                text: r.title
-                elide: Text.ElideRight
-                color: r.t.text
-                font.family: root.fontForWeight(Font.Normal, r.t.fam)
-                font.pixelSize: 13
+                spacing: 6
+                Text {
+                    width: r.valueText !== "" ? Math.min(implicitWidth, Math.max(0, parent.width - valBadge.width - 6)) : parent.width
+                    text: r.title
+                    elide: Text.ElideRight
+                    color: r.t.text
+                    font.family: root.fontForWeight(Font.Normal, r.t.fam)
+                    font.pixelSize: 13
+                }
+                Rectangle {
+                    id: valBadge
+                    visible: r.valueText !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: visible ? (valBadgeTxt.implicitWidth + 10) : 0
+                    height: 18; radius: 5
+                    color: r.t.ctrl
+                    Text {
+                        id: valBadgeTxt
+                        anchors.centerIn: parent
+                        text: r.valueText
+                        color: r.t.text2
+                        font.family: root.fontForWeight(Font.Medium, r.t.fam)
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                    }
+                }
             }
             Text {
                 visible: r.subtitle !== ""
@@ -628,10 +659,10 @@ Scope {
     Window {
         id: prefsWindow
         title: "macshell Settings"
-        width: 800
-        height: 880
+        width: preferredWidth
+        height: preferredHeight
         minimumWidth: 560
-        minimumHeight: 380
+        minimumHeight: 420
         visible: false
         color: "transparent"
         flags: Qt.Window | Qt.FramelessWindowHint
@@ -671,28 +702,34 @@ Scope {
         readonly property var panes: [
             // 1 · Connectivity
             { id: "wifi",       sec: 1, name: "Wi-Fi",           wg: "wifi",       c1: "#3D9BFF", c2: "#0A6CFF", keys: "wireless network internet ssid join" },
-            { id: "bluetooth",  sec: 1, name: "Bluetooth",       wg: "bluetooth",  c1: "#3D9BFF", c2: "#0A6CFF", keys: "devices pair headphones mouse keyboard" },
+            { id: "bluetooth",  sec: 1, name: "Bluetooth",       wg: "bluetooth",  c1: "#3D9BFF", c2: "#0A6CFF", keys: "devices pair headphones mouse keyboard airpods podctl" },
+            { id: "airdrop",    sec: 1, name: "AirDrop",         wg: "airdrop",    c1: "#32ADE6", c2: "#007AFF", keys: "airdrop localsend share files trusted devices downloads" },
             { id: "network",    sec: 1, name: "Network",         wg: "ethernet",   c1: "#3D9BFF", c2: "#0A6CFF", keys: "ethernet ip address vpn tailscale connection" },
             // 2 · System
-            { id: "general",    sec: 2, name: "General",         glyph: "behavior", c1: "#8E8E93", c2: "#636366", keys: "language shell enable disable dock menu bar panel show hide off on" },
-            { id: "appearance", sec: 2, name: "Appearance",      glyph: "appearance", c1: "#3A3A3C", c2: "#1C1C1E", keys: "theme dark light auto mode accent color glass liquid apple style translucency blur font spotlight top bar menus" },
+            { id: "general",    sec: 2, name: "General",         glyph: "behavior", c1: "#8E8E93", c2: "#636366", keys: "language shell enable disable dock menu bar panel control center spotlight notifications ryoku hub" },
+            { id: "appearance", sec: 2, name: "Appearance",      glyph: "appearance", c1: "#3A3A3C", c2: "#1C1C1E", keys: "theme dark light auto mode accent color glass liquid apple style translucency blur rim grain contrast font" },
             { id: "displays",   sec: 2, name: "Displays",        wg: "sun",        c1: "#3D9BFF", c2: "#0A6CFF", keys: "brightness night shift monitor resolution refresh scale" },
-            { id: "battery",    sec: 2, name: "Battery",         wg: "bolt",       c1: "#4CD964", c2: "#28A745", keys: "power energy charge profile performance game mode gaming fullscreen" },
+            { id: "battery",    sec: 2, name: "Battery",         wg: "bolt",       c1: "#4CD964", c2: "#28A745", keys: "power energy charge health watts profile performance game mode gaming fullscreen" },
             // 3 · Desktop
             { id: "dock",       sec: 3, name: "Desktop & Dock",  glyph: "dock",     c1: "#2C2C2E", c2: "#1C1C1E", keys: "size icon magnification zoom spacing margin distance corner radius round square edge hide auto labels indicators bounce trash monitor preview app switcher alt tab" },
-            { id: "menubar",    sec: 3, name: "Menu Bar",        glyph: "menubar",  c1: "#3D9BFF", c2: "#0A6CFF", keys: "panel bar height clock date seconds 24 hour battery tray search spotlight week monday style liquid bluetooth screenshots" },
-            { id: "controlcenter", sec: 3, name: "Control Center", wg: "cc",       c1: "#8E8E93", c2: "#636366", keys: "modules tiles controls" },
+            { id: "wm",         sec: 3, name: "Window Manager",  wg: "layers",    c1: "#5856D6", c2: "#3634A3", keys: "hyprland tiling layout master dwindle scrolling gaps rounding border opacity blur animations shadows cursor icon theme autostart plugins" },
+            { id: "menubar",    sec: 3, name: "Menu Bar",        glyph: "menubar",  c1: "#3D9BFF", c2: "#0A6CFF", keys: "panel bar height clock date seconds 24 hour battery tray search week monday style liquid bluetooth screenshots" },
+            { id: "controlcenter", sec: 3, name: "Control Center", wg: "cc",       c1: "#8E8E93", c2: "#636366", keys: "modules tiles controls macos slab reset layout airpods airdrop" },
+            { id: "spotlight",  sec: 3, name: "Spotlight & Quick Look", wg: "search", c1: "#5E5CE6", c2: "#3634A3", keys: "spotlight search clipboard history auto paste quick look preview cache terminal files" },
             { id: "widgets",    sec: 3, name: "Widgets",         glyph: "widgets",  c1: "#FF9F0A", c2: "#FF7A00", keys: "desktop widgets weather clock calendar player image photo add remove arrange edit size temperature fahrenheit celsius city location" },
             // 4 · Notifications & Sound
             { id: "notifications", sec: 4, name: "Notifications", wg: "bell",      c1: "#FF5E57", c2: "#E8342A", keys: "alerts banners popups do not disturb screenshot" },
-            { id: "sound",      sec: 4, name: "Sound",           wg: "speaker",    c1: "#FF5E7E", c2: "#E8344F", keys: "volume output input microphone speakers headphones effects ui sounds" },
+            { id: "sound",      sec: 4, name: "Sound",           wg: "speaker",    c1: "#FF5E7E", c2: "#E8344F", keys: "volume output input microphone mute speakers headphones effects ui sounds" },
             { id: "focus",      sec: 4, name: "Focus",           wg: "moon",       c1: "#7D7AFF", c2: "#5856D6", keys: "do not disturb keep awake sleep" },
             // 5 · Security & Accounts
+            { id: "lockscreen", sec: 5, name: "Lock Screen",     wg: "lock",       c1: "#3A3A3C", c2: "#1C1C1E", keys: "lock screen qylock tahoe skin theme clock font glass artwork 24 hour battery" },
             { id: "users",      sec: 5, name: "Users & Groups",  wg: "smile",      c1: "#3D9BFF", c2: "#0A6CFF", keys: "account user name picture avatar" },
             // 6 · Input
+            { id: "input",      sec: 6, name: "Keyboard & Mouse", wg: "keyboard",  c1: "#636366", c2: "#3A3A3C", keys: "keyboard layout latam us repeat rate delay mouse speed accel flat adaptive tracking natural scrolling hover focus" },
+            { id: "keybinds",   sec: 6, name: "Keybinds",        wg: "return",     c1: "#636366", c2: "#3A3A3C", keys: "shortcuts hotkeys rebind chords hyprland super keybinds" },
             // 7 · Apps & About
-            { id: "apps",       sec: 7, name: "Applications",    glyph: "apps",     c1: "#FFB340", c2: "#FF9500", keys: "pinned apps keep remove reset dock" },
-            { id: "about",      sec: 7, name: "About",           glyph: "about",    c1: "#A7A7AD", c2: "#7C7C82", keys: "version reset config folder macdock macbar macshell" }
+            { id: "apps",       sec: 7, name: "Applications",    glyph: "apps",     c1: "#FFB340", c2: "#FF9500", keys: "pinned apps folders stacks keep remove reset dock" },
+            { id: "about",      sec: 7, name: "System & Updates", glyph: "about",   c1: "#A7A7AD", c2: "#7C7C82", keys: "version updates ryoku status doctor snapshots reset config folder gokko arch hyprland cpu memory" }
         ]
 
         readonly property var filtered: {
@@ -729,13 +766,29 @@ Scope {
         }
         onCurChanged: flick.contentY = 0
 
+        readonly property string ryokuBridge: decodeURIComponent(Qt.resolvedUrl("ryoku-settings-bridge.py").toString().replace(/^file:\/\//, ""))
+        function ryokuDesktopSet(dotted, val) {
+            Quickshell.execDetached(["python3", ryokuBridge, "desktop-set", dotted, JSON.stringify(val)]);
+        }
+        function ryokuPowerSet(kind, key, val) {
+            Quickshell.execDetached(["python3", ryokuBridge, "power-set", kind, key, String(val)]);
+        }
+
         Shortcut { sequences: ["Escape", "Ctrl+W"]; onActivated: prefsWindow.visible = false }
 
         // Settings always opens as a floating, centred window (no windowrule needed in hyprland.conf)
         onVisibleChanged: if (visible) { showNormal(); floatTries = 0; floatTimer.restart(); if (root.glassState === "idle") root.startGlass(); }
         property int floatTries: 0
-        readonly property int preferredWidth: 800
-        readonly property int preferredHeight: 880
+        readonly property int preferredWidth: {
+            var scr = prefsWindow.screen || Quickshell.primaryScreen;
+            var w = (scr && scr.width > 0) ? scr.width : 1280;
+            return Math.max(640, Math.min(840, Math.round(w * 0.72)));
+        }
+        readonly property int preferredHeight: {
+            var scr = prefsWindow.screen || Quickshell.primaryScreen;
+            var h = (scr && scr.height > 0) ? scr.height : 864;
+            return Math.max(500, Math.min(760, Math.round(h - 96)));
+        }
         Timer {
             id: floatTimer
             interval: 140
@@ -1364,11 +1417,11 @@ Scope {
                     y: 58
                     width: flick.width - 44
                     sourceComponent: ({
-                        wifi: paneWifi, bluetooth: paneBt, network: paneNetwork, battery: paneBattery,
+                        wifi: paneWifi, bluetooth: paneBt, airdrop: paneAirDrop, network: paneNetwork, battery: paneBattery,
                         general: paneGeneral, appearance: paneAppearance, controlcenter: paneCC, dock: paneDesktopDock,
-                        displays: paneDisplays, menubar: paneMenuBar, wallpaper: paneWallpaper,
+                        wm: paneWM, spotlight: paneSpotlight, displays: paneDisplays, menubar: paneMenuBar, wallpaper: paneWallpaper,
                         notifications: paneNotif, sound: paneSound, focus: paneFocus,
-                        widgets: paneWidgets, lockscreen: paneLock, users: paneUsers, keyboard: paneKeyboard, mouse: paneMouse, trackpad: paneTrackpad,
+                        widgets: paneWidgets, lockscreen: paneLock, users: paneUsers, input: paneInput, keybinds: paneKeybinds, keyboard: paneKeyboard, mouse: paneMouse, trackpad: paneTrackpad,
                         apps: paneApps, about: paneAbout
                     })[prefsWindow.panes[prefsWindow.cur].id]
                     onLoaded: fadeIn.restart()
@@ -1400,19 +1453,19 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Language")
-                        subtitle: I18n.tr("Automatic follows the system language")
+                        subtitle: I18n.tr("Automatic follows the system language (bundled: English, Español, Русский)")
                         SSegmented {
                             t: pal
-                            readonly property var codes: ["auto", "en", "ru"]
-                            model: ["Automatic", "English", "Русский"]
-                            segWidth: 96
-                            current: codes.indexOf(root.bar ? root.bar.language : "auto")
+                            readonly property var codes: ["auto", "en", "es", "ru"]
+                            model: ["Automatic", "English", "Español", "Русский"]
+                            segWidth: 74
+                            current: Math.max(0, codes.indexOf(root.bar ? root.bar.language : "auto"))
                             onPicked: i => { if (root.bar) root.bar.language = codes[i]; }
                         }
                     }
                 }
 
-                SLabel { t: pal; header: true; text: I18n.tr("Shell") }
+                SLabel { t: pal; header: true; text: I18n.tr("Shell Surfaces") }
                 SCard {
                     t: pal
                     SRow {
@@ -1424,17 +1477,80 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Menu Bar")
-                        subtitle: I18n.tr("Show the panel at the top of the screen. Control Center and the calendar belong to it; the app launcher is separate.")
+                        subtitle: I18n.tr("Top panel with Apple menu, active app menus and status widgets")
                         SSwitch {
                             t: pal
                             checked: root.bar ? root.bar.barEnabled : true
                             onToggled: v => { if (root.bar) root.bar.barEnabled = v; }
                         }
                     }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Control Center")
+                        subtitle: I18n.tr("macOS Control Center popover from the top bar")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.ccEnabled : true
+                            onToggled: v => { if (root.bar) root.bar.ccEnabled = v; }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Notifications")
+                        subtitle: I18n.tr("Top-right banner toasts and Notification Center")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.notificationsEnabled : true
+                            onToggled: v => { if (root.bar) root.bar.notificationsEnabled = v; }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Gokko Spotlight")
+                        subtitle: I18n.tr("Built-in bar search trigger and Spotlight overlay")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.spotlightEnabled : true
+                            onToggled: v => { if (root.bar) root.bar.spotlightEnabled = v; }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Clock & Timers App")
+                        subtitle: I18n.tr("World clock, alarms and stopwatch window")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.clockAppEnabled : true
+                            onToggled: v => { if (root.bar) root.bar.clockAppEnabled = v; }
+                        }
+                    }
+                }
+
+                SLabel { t: pal; header: true; text: I18n.tr("System Integration") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Ryoku Hub")
+                        subtitle: I18n.tr("Manage system updates, Hyprland rules, keybinds and plugins (Super + ,)")
+                        SButton {
+                            t: pal; text: I18n.tr("Open Hub")
+                            onClicked: Quickshell.execDetached(["ryoku-shell", "hub", "open", "global"])
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Reload Shell")
+                        subtitle: I18n.tr("Restart ryoku-shell if a surface or icon theme gets out of sync")
+                        SButton {
+                            t: pal; text: I18n.tr("Reload")
+                            onClicked: Quickshell.execDetached(["ryoku-shell", "reload"])
+                        }
+                    }
                 }
                 SLabel {
                     t: pal
-                    text: I18n.tr("If you turn both off, reopen this window with:  qs -c MacShell ipc call settings open")
+                    text: I18n.tr("If you turn Dock and Menu Bar off, reopen this window with:  qs ipc -c shell call macshell-settings open")
                 }
 
             }
@@ -1450,12 +1566,32 @@ Scope {
                     t: pal
                     SRow {
                         t: pal
+                        title: I18n.tr("Solid Black Bar")
+                        subtitle: I18n.tr("Pure #000000 macOS notched-style top bar with concave corner curves")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.barSolidBlack : false
+                            onToggled: v => { if (root.bar) { root.bar.barSolidBlack = v; if (v) root.bar.barGlass = false; } }
+                        }
+                    }
+                    SRow {
+                        t: pal
                         title: I18n.tr("Liquid Glass bar")
                         subtitle: I18n.tr("The menu bar strip itself is Liquid Glass, refracting the wallpaper and windows under it (needs Apple Liquid Glass style)")
                         SSwitch {
                             t: pal
                             checked: root.bar ? root.bar.barGlass : true
-                            onToggled: v => { if (root.bar) root.bar.barGlass = v; }
+                            onToggled: v => { if (root.bar) { root.bar.barGlass = v; if (v) root.bar.barSolidBlack = false; } }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Monochrome Tray")
+                        subtitle: I18n.tr("Uniform monochrome template styling for system tray icons")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.trayMonochrome : false
+                            onToggled: v => { if (root.bar) root.bar.trayMonochrome = v; }
                         }
                     }
                 }
@@ -1465,6 +1601,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Menu Bar size")
+                        valueText: (root.bar ? root.bar.barHeight : 28) + " px"
                         subtitle: I18n.tr("Scales the bar, its widgets, the menus and the Control Center; the left and right groups stay tucked into the screen corners")
                         SSlider {
                             t: pal; from: 18; to: 48; stepSize: 1
@@ -1546,6 +1683,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Bar background")
+                        valueText: Math.round((root.bar ? root.bar.barBgOpacity : 0.10) * 100) + "%"
                         subtitle: I18n.tr("A separate layer (macbarbg) so Hyprland can blur it. Needs: layerrule = blur, macbarbg")
                         SSlider {
                             t: pal
@@ -1648,6 +1786,22 @@ Scope {
                     SRow {
                         t: pal; title: I18n.tr("System tray")
                         SSwitch { t: pal; checked: root.bar ? root.bar.showTray : true; onToggled: v => { if (root.bar) root.bar.showTray = v; } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Now Playing")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.barWidgetEnabled("nowplaying") : false; onToggled: v => { if (root.bar) root.bar.setBarWidget("nowplaying", v); } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Keep Awake")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.barWidgetEnabled("keepAwake") : false; onToggled: v => { if (root.bar) root.bar.setBarWidget("keepAwake", v); } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Switch User / Session")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.barWidgetEnabled("user") : false; onToggled: v => { if (root.bar) root.bar.setBarWidget("user", v); } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Hide Extra Icons")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.barWidgetEnabled("trayToggle") : false; onToggled: v => { if (root.bar) root.bar.setBarWidget("trayToggle", v); } }
                     }
                     SRow {
                         t: pal; title: I18n.tr("Volume")
@@ -1798,7 +1952,7 @@ Scope {
                 }
                 SLabel {
                     t: pal
-                    text: I18n.tr("Bind the Print key:  bind = , Print, exec, qs -c macbar ipc call screenshot region.  Choose\u2026 needs zenity, kdialog or yad; otherwise type the path. Screenshots need grim.")
+                    text: I18n.tr("Screenshots use ryoshot (Super+Shift+S / Print). Choose… needs zenity, kdialog or yad; otherwise type the path.")
                 }
                 Process {
                     id: shotPick
@@ -1815,7 +1969,7 @@ Scope {
                 }
                 SLabel {
                     t: pal
-                    text: I18n.tr("Translucency, accent color, appearance and font are in Appearance. Commands (terminal, launcher, files, clipboard) can be edited in ~/.config/macbar/settings.json.")
+                    text: I18n.tr("Clipboard history and Quick Look options are in Spotlight & Quick Look. Bar settings save to ~/.config/macbar/settings.json.")
                 }
             }
         }
@@ -1907,6 +2061,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Size")
+                        valueText: root.iconSize + " px"
                         SSlider {
                             t: pal
                             from: 32; to: 128; stepSize: 1
@@ -1928,6 +2083,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Magnification amount")
+                        valueText: Number(root.magnification).toFixed(2) + "×"
                         opacity: root.magnificationEnabled ? 1 : 0.45
                         SSlider {
                             t: pal
@@ -1935,7 +2091,7 @@ Scope {
                             from: 1.1; to: 2.5; stepSize: 0.05
                             value: root.magnification
                             leftLabel: I18n.tr("Min"); rightLabel: I18n.tr("Max")
-                            onMoved: v => root.magnification = v
+                            onMoved: v => root.magnification = Math.round(v * 100) / 100
                         }
                     }
                 }
@@ -2010,6 +2166,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Icon spacing")
+                        valueText: root.spacing + " px"
                         SSlider {
                             t: pal
                             from: 0; to: 20; stepSize: 1
@@ -2021,6 +2178,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Distance from screen edge")
+                        valueText: root.margin + " px"
                         SSlider {
                             t: pal
                             from: 0; to: 40; stepSize: 1
@@ -2032,6 +2190,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Corner radius")
+                        valueText: root.cornerRadius + " px"
                         SSlider {
                             t: pal
                             from: 0; to: 32; stepSize: 1
@@ -2136,6 +2295,28 @@ Scope {
                             onPicked: i => root.dockStyle = (i === 1 ? "liquid" : "blur")
                         }
                     }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Menus & Popovers style")
+                        subtitle: I18n.tr("Shader mode used by Control Center, Spotlight and menus")
+                        SSegmented {
+                            t: pal
+                            model: ["Normal Blur", "Apple Liquid Glass"]
+                            segWidth: 128
+                            current: (root.bar && root.bar.barStyle === "liquid") ? 1 : 0
+                            onPicked: i => { if (root.bar) root.bar.barStyle = (i === 1 ? "liquid" : "blur"); }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Adaptive bar contrast")
+                        subtitle: I18n.tr("Automatically flips Menu Bar text between dark and light based on the wallpaper behind it")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.autoContrast : false
+                            onToggled: v => { if (root.bar) root.bar.autoContrast = v; }
+                        }
+                    }
                 }
 
                 SCard {
@@ -2143,6 +2324,7 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Translucency")
+                        valueText: Math.round(root.glassOpacity * 100) + "%"
                         subtitle: root.dockStyle === "liquid" ? I18n.tr("How much tint the glass adds over the refraction")
                                                               : I18n.tr("How frosted the Dock's glass looks")
                         SSlider {
@@ -2150,13 +2332,14 @@ Scope {
                             from: 0.0; to: 0.85; stepSize: 0.01
                             value: root.glassOpacity
                             leftLabel: I18n.tr("Clear"); rightLabel: I18n.tr("Frosted")
-                            onMoved: v => root.setLook("glassOpacity", v)
+                            onMoved: v => root.setLook("glassOpacity", Math.round(v * 100) / 100)
                         }
                     }
                     SRow {
                         t: pal
                         visible: root.dockStyle === "liquid"
                         title: I18n.tr("Blur")
+                        valueText: Math.round(root.glassBlur) + " px"
                         subtitle: I18n.tr("How strongly the glass blurs what's behind it")
                         SSlider {
                             t: pal
@@ -2170,13 +2353,42 @@ Scope {
                         t: pal
                         visible: root.dockStyle === "liquid"
                         title: I18n.tr("Liquid strength")
+                        valueText: Number(root.glassLiquid).toFixed(2) + "×"
                         subtitle: I18n.tr("Refraction, magnification and colour fringing of the glass")
                         SSlider {
                             t: pal
                             from: 0.5; to: 2.5; stepSize: 0.05
                             value: root.glassLiquid
                             leftLabel: I18n.tr("Subtle"); rightLabel: I18n.tr("Very liquid")
-                            onMoved: v => root.setLook("glassLiquid", v)
+                            onMoved: v => root.setLook("glassLiquid", Math.round(v * 100) / 100)
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        visible: root.dockStyle === "liquid"
+                        title: I18n.tr("Glass edge rim")
+                        valueText: Math.round((root.bar ? root.bar.glassRim : root.glassRim) * 100) + "%"
+                        subtitle: I18n.tr("Specular highlight around the bevelled edges")
+                        SSlider {
+                            t: pal
+                            from: 0; to: 1.0; stepSize: 0.05
+                            value: root.bar ? root.bar.glassRim : root.glassRim
+                            leftLabel: I18n.tr("Soft"); rightLabel: I18n.tr("Crisp")
+                            onMoved: v => root.setLook("glassRim", Math.round(v * 100) / 100)
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        visible: root.dockStyle === "liquid"
+                        title: I18n.tr("Glass grain")
+                        valueText: Math.round((root.bar ? root.bar.glassGrain : root.glassGrain) * 1000) / 10 + "%"
+                        subtitle: I18n.tr("Fine frosted texture inside the glass shader")
+                        SSlider {
+                            t: pal
+                            from: 0; to: 0.06; stepSize: 0.005
+                            value: root.bar ? root.bar.glassGrain : root.glassGrain
+                            leftLabel: I18n.tr("Smooth"); rightLabel: I18n.tr("Textured")
+                            onMoved: v => root.setLook("glassGrain", Math.round(v * 1000) / 1000)
                         }
                     }
                 }
@@ -2189,10 +2401,14 @@ Scope {
                         subtitle: I18n.tr("Used for labels and menus")
                         SSegmented {
                             t: pal
-                            model: ["Open Runde", "Noto Sans", "System"]
-                            segWidth: 76
-                            current: root.fontFamily === "Open Runde" ? 0 : (root.fontFamily === "Noto Sans" ? 1 : 2)
-                            onPicked: i => root.setLook("fontFamily", ["Open Runde", "Noto Sans", "sans-serif"][i])
+                            readonly property var fams: ["SF Pro Text", "Open Runde", "Noto Sans", "sans-serif"]
+                            model: ["SF Pro", "Open Runde", "Noto Sans", "System"]
+                            segWidth: 74
+                            current: {
+                                var idx = fams.indexOf(root.fontFamily);
+                                return idx >= 0 ? idx : 3;
+                            }
+                            onPicked: i => root.setLook("fontFamily", fams[i])
                         }
                     }
                 }
@@ -2238,6 +2454,7 @@ Scope {
                         t: pal
                         visible: root.hideMode !== "never"
                         title: I18n.tr("Hide delay")
+                        valueText: root.hideDelay + " ms"
                         SSlider {
                             t: pal
                             from: 0; to: 1500; stepSize: 50
@@ -2251,17 +2468,21 @@ Scope {
                 SCard {
                     t: pal
                     SRow {
+                        id: dockMonRow
                         t: pal
                         title: I18n.tr("Show Dock on")
+                        subtitle: root.monitor === "" ? I18n.tr("Shown on every connected display") : (I18n.tr("Pinned to ") + root.monitor)
+                        readonly property var monChoices: {
+                            var out = [""];
+                            for (var i = 0; i < Quickshell.screens.length; i++) out.push(Quickshell.screens[i].name);
+                            return out;
+                        }
                         SSegmented {
                             t: pal
-                            model: ["All Displays", "Primary Only"]
-                            segWidth: 96
-                            current: root.monitor === "" ? 0 : 1
-                            onPicked: i => {
-                                if (i === 0) root.monitor = "";
-                                else if (Quickshell.screens.length > 0) root.monitor = Quickshell.screens[0].name;
-                            }
+                            model: dockMonRow.monChoices.map(function (m) { return m === "" ? I18n.tr("All") : m; })
+                            segWidth: 88
+                            current: Math.max(0, dockMonRow.monChoices.indexOf(root.monitor))
+                            onPicked: i => { root.monitor = dockMonRow.monChoices[i]; }
                         }
                     }
                 }
@@ -2654,6 +2875,104 @@ Scope {
                     }
                 }
                 SLabel { t: pal; text: root.bar ? root.bar.btError : ""; visible: root.bar && root.bar.btError !== "" }
+                SLabel { t: pal; header: true; text: I18n.tr("AirPods") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Auto-popup when case opens")
+                        subtitle: I18n.tr("Show battery card via passive BLE monitor (podble)")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.podsAutoPopup : true; onToggled: v => { if (root.bar) root.bar.podsAutoPopup = v; } }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Last known AirPods battery")
+                        subtitle: {
+                            if (!root.bar) return I18n.tr("Unavailable");
+                            var l = root.bar.podsCacheLeft, r = root.bar.podsCacheRight, c = root.bar.podsCacheCase;
+                            if (l < 0 && r < 0 && c < 0) return I18n.tr("No recent AirPods telemetry cached");
+                            var parts = [];
+                            if (l >= 0) parts.push("L " + l + "%");
+                            if (r >= 0) parts.push("R " + r + "%");
+                            if (c >= 0) parts.push("Case " + c + "%");
+                            return parts.join(" · ");
+                        }
+                        Text {
+                            text: (root.bar && root.bar.podsDaemonUp) ? I18n.tr("BLE Active") : I18n.tr("BLE Idle")
+                            color: (root.bar && root.bar.podsDaemonUp) ? "#30D158" : pal.text2
+                            font.family: root.fontForWeight(Font.Medium, pal.fam); font.pixelSize: 12; font.weight: Font.Medium
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── AirDrop ──
+        Component {
+            id: paneAirDrop
+            Column {
+                id: adPane
+                spacing: 10
+                readonly property var trusted: (root.bar && Array.isArray(root.bar.airdropTrusted)) ? root.bar.airdropTrusted : []
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Background Receiver")
+                        subtitle: (root.bar && root.bar.airdropOn)
+                                  ? (I18n.tr("Listening via LocalSend as \"") + (root.bar.airdropAlias || "LocalSend") + "\"")
+                                  : I18n.tr("Keep AirDrop ready to receive files and links")
+                        SSwitch {
+                            t: pal
+                            checked: root.bar ? root.bar.airdropEnabled : true
+                            onToggled: v => {
+                                if (!root.bar) return;
+                                if (root.bar.airdropEnabled !== v) root.bar.toggleAirdrop();
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Downloads folder")
+                        subtitle: root.bar ? root.bar.airdropDownloadDir : "~/Downloads"
+                        SButton {
+                            t: pal; text: I18n.tr("Open")
+                            onClicked: Quickshell.execDetached(["xdg-open", root.bar ? root.bar.airdropDownloadDir : (Quickshell.env("HOME") + "/Downloads")])
+                        }
+                    }
+                }
+                Row {
+                    spacing: 8
+                    SButton { t: pal; text: I18n.tr("Scan Nearby"); onClicked: { if (root.bar) root.bar.scanAirdrop(); } }
+                    SButton {
+                        t: pal; text: I18n.tr("Send File\u2026")
+                        onClicked: { if (root.bar) { prefsWindow.visible = false; root.bar.pickAndSendAirdrop("", ""); } }
+                    }
+                    SButton { t: pal; text: I18n.tr("Open LocalSend"); onClicked: { if (root.bar) root.bar.openLocalsendApp(); } }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Trusted Devices") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        visible: adPane.trusted.length === 0
+                        title: I18n.tr("No trusted devices yet")
+                        subtitle: I18n.tr("Choose \"Always Trust\" on an incoming AirDrop transfer to auto-accept future files.")
+                    }
+                    Repeater {
+                        model: adPane.trusted
+                        delegate: SRow {
+                            required property string modelData
+                            t: pal
+                            title: modelData
+                            subtitle: I18n.tr("Auto-accept incoming transfers")
+                            SButton {
+                                t: pal; destructive: true; text: I18n.tr("Revoke")
+                                onClicked: { if (root.bar) root.bar.removeAirdropTrust(modelData); }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -2664,6 +2983,8 @@ Scope {
                 id: netPane
                 spacing: 10
                 property var devs: []
+                property string copiedDev: ""
+                Timer { id: netCopiedT; interval: 1600; onTriggered: netPane.copiedDev = "" }
                 Component.onCompleted: netProc.running = true
                 Timer { interval: 4000; repeat: true; running: prefsWindow.visible; onTriggered: if (!netProc.running) netProc.running = true }
                 Process {
@@ -2682,14 +3003,34 @@ Scope {
                     Repeater {
                         model: netPane.devs
                         delegate: SRow {
+                            id: netRow
                             required property var modelData
                             t: pal
                             readonly property bool up: modelData.state.indexOf("connected") === 0
+                            readonly property string ipOnly: String(modelData.ip || "").split("/")[0]
                             title: ({ ethernet: I18n.tr("Ethernet"), wifi: I18n.tr("Wi-Fi"), tun: modelData.dev === "tailscale0" ? I18n.tr("Tailscale") : I18n.tr("VPN") })[modelData.type] || modelData.dev
                             subtitle: (up ? I18n.tr("Connected") : I18n.tr("Not Connected")) + (modelData.con !== "" ? " · " + modelData.con : "") + (modelData.ip !== "" ? " · " + modelData.ip : "")
-                            Rectangle { width: 10; height: 10; radius: 5; color: parent.up ? "#30D158" : pal.text3 }
+                            Row {
+                                spacing: 8
+                                SButton {
+                                    t: pal
+                                    visible: netRow.ipOnly !== ""
+                                    text: netPane.copiedDev === netRow.modelData.dev ? I18n.tr("Copied") : I18n.tr("Copy IP")
+                                    onClicked: {
+                                        Quickshell.execDetached(["wl-copy", netRow.ipOnly]);
+                                        netPane.copiedDev = netRow.modelData.dev;
+                                        netCopiedT.restart();
+                                    }
+                                }
+                                Rectangle { width: 10; height: 10; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: netRow.up ? "#30D158" : pal.text3 }
+                            }
                         }
                     }
+                }
+                Row {
+                    spacing: 8
+                    SButton { t: pal; text: I18n.tr("Refresh"); onClicked: if (!netProc.running) netProc.running = true }
+                    SButton { t: pal; text: I18n.tr("Open Ryoku Connections"); onClicked: Quickshell.execDetached(["ryoku-shell", "hub", "open", "connections"]) }
                 }
             }
         }
@@ -2704,8 +3045,54 @@ Scope {
                 readonly property real pct: dev ? Math.round(dev.percentage <= 1 ? dev.percentage * 100 : dev.percentage) : 0
                 readonly property bool charging: dev && (dev.state === UPowerDeviceState.Charging || dev.state === UPowerDeviceState.FullyCharged)
                 property string profile: ""
-                Component.onCompleted: ppGet.running = true
+                property string hwInfo: ""
+                property var pwrData: null
+                property bool pwrLoaded: false
+                Component.onCompleted: { ppGet.running = true; batHwProc.running = true; pwrReadProc.running = true; }
+                Timer { interval: 5000; repeat: true; running: prefsWindow.visible; onTriggered: if (!batHwProc.running) batHwProc.running = true }
                 Process { id: ppGet; command: ["powerprofilesctl", "get"]; stdout: StdioCollector { onStreamFinished: batPane.profile = text.trim() } }
+                Process {
+                    id: pwrReadProc
+                    command: ["python3", prefsWindow.ryokuBridge, "power-read"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try { batPane.pwrData = JSON.parse(text); batPane.pwrLoaded = true; } catch (e) {}
+                        }
+                    }
+                }
+                Timer { id: pwrRefreshSoon; interval: 450; onTriggered: if (!pwrReadProc.running) pwrReadProc.running = true }
+                Process {
+                    id: batHwProc
+                    command: ["sh", "-c", "b=/sys/class/power_supply/BAT0; [ -d \"$b\" ] || exit 0; ef=$(cat \"$b/energy_full\" 2>/dev/null || cat \"$b/charge_full\" 2>/dev/null || echo 0); ed=$(cat \"$b/energy_full_design\" 2>/dev/null || cat \"$b/charge_full_design\" 2>/dev/null || echo 0); pn=$(cat \"$b/power_now\" 2>/dev/null || echo 0); cy=$(cat \"$b/cycle_count\" 2>/dev/null || echo ''); st=$(cat \"$b/status\" 2>/dev/null || echo ''); printf '%s\\t%s\\t%s\\t%s\\t%s' \"$ef\" \"$ed\" \"$pn\" \"$cy\" \"$st\""]
+                    stdout: StdioCollector { onStreamFinished: batPane.hwInfo = text.trim() }
+                }
+                readonly property var caps: (pwrData && pwrData.caps) ? pwrData.caps : ({})
+                readonly property var pwrSt: (pwrData && pwrData.status) ? pwrData.status : ({})
+                readonly property var idleCfg: caps.idle || ({})
+                readonly property var batIdle: idleCfg.battery || ({})
+                readonly property var acIdle: idleCfg.ac || ({})
+                readonly property string activeProfName: String(caps.activeProfile || batPane.profile || "power-saver")
+                readonly property var govOpts: (caps.cpu && caps.cpu.governor && caps.cpu.governor.options) ? caps.cpu.governor.options : ["powersave", "schedutil", "performance"]
+                readonly property string curGov: (caps.cpu && caps.cpu.governor && caps.cpu.governor.current) ? caps.cpu.governor.current : "powersave"
+                readonly property int curMaxFreq: (caps.cpu && caps.cpu.maxFreqPct && caps.cpu.maxFreqPct.current) ? Number(caps.cpu.maxFreqPct.current) : 100
+                readonly property int curChargeLim: Number(pwrSt.charge_limit || (caps.battery && caps.battery.chargeLimit ? caps.battery.chargeLimit.current : 100))
+                readonly property bool isIdeapadCons: Boolean(pwrData && pwrData.ideapadConservation)
+                readonly property var chargeOpts: (caps.battery && caps.battery.chargeLimit && Array.isArray(caps.battery.chargeLimit.options) && caps.battery.chargeLimit.options.length > 0)
+                    ? caps.battery.chargeLimit.options.map(function (x) { return Number(x); })
+                    : [60, 80, 100]
+                readonly property var aspmOpts: (caps.aspm && caps.aspm.options) ? caps.aspm.options : ["default", "powersave", "powersupersave"]
+                readonly property string curAspm: String(pwrSt.aspm || (caps.aspm ? caps.aspm.current : "default"))
+                readonly property string healthSubtitle: {
+                    var f = hwInfo.split("\t");
+                    if (f.length < 3) return I18n.tr("Reading battery hardware…");
+                    var ef = Number(f[0] || 0), ed = Number(f[1] || 0), pn = Number(f[2] || 0), cy = f[3] || "", st = f[4] || "";
+                    var parts = [];
+                    if (ed > 0 && ef > 0) parts.push(I18n.tr("Health ") + Math.min(100, Math.round(ef / ed * 100)) + "%");
+                    if (pn > 0) parts.push((pn / 1000000).toFixed(1) + " W");
+                    if (cy !== "" && cy !== "0") parts.push(cy + I18n.tr(" cycles"));
+                    if (st !== "") parts.push(st);
+                    return parts.length > 0 ? parts.join(" · ") : I18n.tr("Unavailable");
+                }
                 SCard {
                     t: pal
                     SRow {
@@ -2721,12 +3108,140 @@ Scope {
                         }
                     }
                     SRow {
+                        t: pal; title: I18n.tr("Battery Health & Power")
+                        subtitle: batPane.healthSubtitle
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Charge Limit")
+                        visible: batPane.pwrSt.charge_limit_supported !== false
+                        subtitle: batPane.isIdeapadCons
+                                  ? (batPane.curChargeLim < 100 ? I18n.tr("Conservation mode ON (follows your BIOS limit, e.g. 80%)") : I18n.tr("Conservation mode OFF (charging to 100%)"))
+                                  : (batPane.curChargeLim < 100 ? I18n.tr("Conservation mode active (hardware options)") : I18n.tr("Charging to 100%"))
+                        SSegmented {
+                            t: pal
+                            model: batPane.chargeOpts.map(function (x) {
+                                return (batPane.isIdeapadCons && x < 100) ? I18n.tr("Conservation") : (x + "%");
+                            })
+                            segWidth: batPane.isIdeapadCons ? 104 : 76
+                            current: batPane.chargeOpts.indexOf(batPane.curChargeLim)
+                            onPicked: i => {
+                                var lim = batPane.chargeOpts[i];
+                                if (lim === undefined) return;
+                                prefsWindow.ryokuPowerSet("charge-limit", "", lim);
+                                pwrRefreshSoon.restart();
+                            }
+                        }
+                    }
+                    SRow {
                         t: pal; title: I18n.tr("Energy Mode")
                         subtitle: I18n.tr("Power profile used by the system")
                         SSegmented {
                             t: pal; model: ["Low Power", "Automatic", "High Power"]; segWidth: 84
                             current: ["power-saver", "balanced", "performance"].indexOf(batPane.profile)
-                            onPicked: i => { var p = ["power-saver", "balanced", "performance"][i]; Quickshell.execDetached(["powerprofilesctl", "set", p]); batPane.profile = p; }
+                            onPicked: i => {
+                                var p = ["power-saver", "balanced", "performance"][i];
+                                Quickshell.execDetached(["powerprofilesctl", "set", p]);
+                                batPane.profile = p;
+                                pwrRefreshSoon.restart();
+                            }
+                        }
+                    }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("CPU & Hardware Tuning (") + batPane.activeProfName + ")" }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("CPU Governor")
+                        subtitle: I18n.tr("Saved per power profile and re-applied on switch")
+                        MacParts.SPopUp {
+                            t: pal
+                            model: batPane.govOpts
+                            current: Math.max(0, batPane.govOpts.indexOf(batPane.curGov))
+                            onPicked: i => {
+                                prefsWindow.ryokuPowerSet("cpu", batPane.activeProfName + ":governor", batPane.govOpts[i]);
+                                pwrRefreshSoon.restart();
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Max CPU Frequency")
+                        valueText: batPane.curMaxFreq + "%"
+                        subtitle: I18n.tr("Caps peak boost clock to reduce heat and save battery")
+                        SSlider {
+                            t: pal; from: 20; to: 100; stepSize: 2
+                            value: batPane.curMaxFreq
+                            leftLabel: "20%"; rightLabel: "100%"
+                            onMoved: v => {
+                                prefsWindow.ryokuPowerSet("cpu", batPane.activeProfName + ":maxFreqPct", Math.round(v));
+                                pwrRefreshSoon.restart();
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("PCIe ASPM Policy")
+                        visible: batPane.pwrSt.aspm_supported !== false
+                        MacParts.SPopUp {
+                            t: pal
+                            model: batPane.aspmOpts
+                            current: Math.max(0, batPane.aspmOpts.indexOf(batPane.curAspm))
+                            onPicked: i => {
+                                prefsWindow.ryokuPowerSet("aspm", "", batPane.aspmOpts[i]);
+                                pwrRefreshSoon.restart();
+                            }
+                        }
+                    }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Idle Timeouts (Battery / AC)") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Idle Timeouts")
+                        subtitle: I18n.tr("Automatically dim, lock and turn off displays via ryoku-idle")
+                        SSwitch {
+                            t: pal; checked: batPane.idleCfg.enabled !== false
+                            onToggled: v => { prefsWindow.ryokuPowerSet("idle", "enabled", v ? "true" : "false"); pwrRefreshSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Battery: Dim / Lock / Screen Off")
+                        readonly property var steps: [[60, 180, 210], [120, 300, 330], [300, 600, 660], [0, 0, 0]]
+                        SSegmented {
+                            id: batIdleSeg
+                            t: pal; model: ["1/3m", "2/5m", "5/10m", "Off"]; segWidth: 60
+                            current: {
+                                var d = Number(batPane.batIdle.dimSec || 0), l = Number(batPane.batIdle.lockSec || 0);
+                                if (d === 0 && l === 0) return 3;
+                                if (d <= 60) return 0;
+                                if (d <= 120) return 1;
+                                return 2;
+                            }
+                            onPicked: i => {
+                                var st = [[60, 180, 210], [120, 300, 330], [300, 600, 660], [0, 0, 0]][i];
+                                prefsWindow.ryokuPowerSet("idle", "battery.dimSec", st[0]);
+                                prefsWindow.ryokuPowerSet("idle", "battery.lockSec", st[1]);
+                                prefsWindow.ryokuPowerSet("idle", "battery.screenOffSec", st[2]);
+                                pwrRefreshSoon.restart();
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("AC Power: Dim / Lock / Screen Off")
+                        SSegmented {
+                            t: pal; model: ["2/5m", "5/10m", "10/20m", "Off"]; segWidth: 60
+                            current: {
+                                var d = Number(batPane.acIdle.dimSec || 0), l = Number(batPane.acIdle.lockSec || 0);
+                                if (d === 0 && l === 0) return 3;
+                                if (d <= 120) return 0;
+                                if (d <= 300) return 1;
+                                return 2;
+                            }
+                            onPicked: i => {
+                                var st = [[120, 300, 330], [300, 600, 660], [600, 1200, 1260], [0, 0, 0]][i];
+                                prefsWindow.ryokuPowerSet("idle", "ac.dimSec", st[0]);
+                                prefsWindow.ryokuPowerSet("idle", "ac.lockSec", st[1]);
+                                prefsWindow.ryokuPowerSet("idle", "ac.screenOffSec", st[2]);
+                                pwrRefreshSoon.restart();
+                            }
                         }
                     }
                 }
@@ -2752,7 +3267,41 @@ Scope {
             id: paneCC
             Column {
                 spacing: 10
-                SLabel { t: pal; text: I18n.tr("Choose which controls appear in Control Center. You can also drag them around in Control Center → Edit Controls.") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Control Center style")
+                        subtitle: I18n.tr("Individual glass tiles, or one unified macOS frosted slab behind all controls")
+                        SSegmented {
+                            t: pal; model: ["Tiles", "macOS Slab"]; segWidth: 96
+                            current: (root.bar && root.bar.ccStyle === "macos") ? 1 : 0
+                            onPicked: i => { if (root.bar) root.bar.ccStyle = (i === 1 ? "macos" : "tiles"); }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Control Center layout")
+                        subtitle: I18n.tr("Restore default tiles, grid positions and custom sizes")
+                        Row {
+                            spacing: 6
+                            SButton {
+                                t: pal; text: I18n.tr("Open CC")
+                                onClicked: { if (root.bar) root.bar.ccRequest(true); }
+                            }
+                            SButton {
+                                t: pal; destructive: true; text: I18n.tr("Reset Layout")
+                                onClicked: {
+                                    if (!root.bar) return;
+                                    root.bar.ccControls = root.bar.ccDefault.slice();
+                                    root.bar.ccPos = [];
+                                    root.bar.ccSizes = [];
+                                }
+                            }
+                        }
+                    }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Modules") }
                 SCard {
                     t: pal
                     Repeater {
@@ -2770,6 +3319,87 @@ Scope {
                                     if (v) cl.push(modelData.id);
                                     root.bar.ccControls = cl;
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Spotlight & Quick Look ──
+        Component {
+            id: paneSpotlight
+            Column {
+                id: spotPane
+                spacing: 10
+                property string qlCacheSize: "0 B"
+                Component.onCompleted: qlSizeProc.running = true
+                Process {
+                    id: qlSizeProc
+                    command: ["sh", "-c", "du -sh \"$HOME/.cache/macshell/quicklook\" 2>/dev/null | awk '{print $1}' || echo '0 B'"]
+                    stdout: StdioCollector { onStreamFinished: spotPane.qlCacheSize = text.trim() || "0 B" }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Spotlight & Clipboard") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Keep clipboard history")
+                        subtitle: I18n.tr("Spotlight → Clipboard (needs wl-clipboard and cliphist)")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.clipHistory : false; onToggled: v => { if (root.bar) root.bar.clipHistory = v; } }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Paste after choosing")
+                        subtitle: I18n.tr("Insert the chosen clipboard entry or emoji into the focused app")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.clipAutoPaste : false; onToggled: v => { if (root.bar) root.bar.clipAutoPaste = v; } }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Preferred terminal")
+                        subtitle: I18n.tr("Used by Spotlight \"Open in Terminal\" actions")
+                        Rectangle {
+                            width: 170; height: 26; radius: 6
+                            color: pal.ctrl; border.width: 1; border.color: pal.cardBorder
+                            TextInput {
+                                anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true
+                                color: pal.text; selectionColor: pal.accent
+                                font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 12
+                                text: root.bar ? root.bar.terminal : "kitty"
+                                onEditingFinished: { if (root.bar && text.trim() !== "") root.bar.terminal = text.trim(); }
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Open Spotlight views")
+                        Row {
+                            spacing: 6
+                            SButton { t: pal; text: I18n.tr("Search"); onClicked: { prefsWindow.visible = false; Quickshell.execDetached(["ryoku-shell", "launcher"]); } }
+                            SButton { t: pal; text: I18n.tr("Files"); onClicked: { prefsWindow.visible = false; if (root.bar) root.bar.spotOpen("files"); } }
+                            SButton { t: pal; text: I18n.tr("Clipboard"); onClicked: { prefsWindow.visible = false; if (root.bar) root.bar.spotOpen("clip"); } }
+                        }
+                    }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Quick Look") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Shortcuts")
+                        subtitle: I18n.tr("Super+Y (copied file/path) · Ctrl+Y or Shift+Space (Spotlight) · Ctrl+Y / F3 (Yazi) · Middle-click or Eye (Dock Stacks)")
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Preview cache")
+                        subtitle: I18n.tr("Rendered PDF pages and extracted audio covers in ~/.cache/macshell/quicklook")
+                        valueText: spotPane.qlCacheSize
+                        SButton {
+                            t: pal; text: I18n.tr("Clear Cache")
+                            onClicked: {
+                                Quickshell.execDetached(["sh", "-c", "rm -rf \"$HOME/.cache/macshell/quicklook/\"*"]);
+                                spotPane.qlCacheSize = "0 B";
                             }
                         }
                     }
@@ -3050,7 +3680,125 @@ Scope {
                 id: dispPane
                 spacing: 10
                 property var mons: []
-                Component.onCompleted: root.refreshMons()
+                property var draftMons: []
+                property bool dirty: false
+                property int selIdx: 0
+                property string arrangeMsg: ""
+
+                function syncDraft() {
+                    var list = root.monList || [];
+                    var out = [];
+                    var pName = root.monitorPrimary || root.monitor || (list.length > 0 ? list[0].name : "");
+                    var pick = 0;
+                    for (var i = 0; i < list.length; i++) {
+                        var m = list[i];
+                        var sc = Number(m.scale || 1.0);
+                        var lw = Math.round(Number(m.width || 1920) / sc);
+                        var lh = Math.round(Number(m.height || 1080) / sc);
+                        var isMain = (m.name === pName);
+                        if (!isMain && list.length > 1) pick = i;
+                        out.push({
+                            name: m.name,
+                            x: Math.round(Number(m.x || 0)),
+                            y: Math.round(Number(m.y || 0)),
+                            lw: lw,
+                            lh: lh,
+                            scale: sc,
+                            width: Number(m.width || 1920),
+                            height: Number(m.height || 1080),
+                            primary: isMain
+                        });
+                    }
+                    draftMons = out;
+                    if (selIdx < 0 || selIdx >= out.length) selIdx = pick;
+                    else if (out.length > 1 && out[selIdx] && out[selIdx].primary) selIdx = pick;
+                    dirty = false;
+                }
+
+                function mainIndex() {
+                    for (var i = 0; i < draftMons.length; i++) if (draftMons[i].primary) return i;
+                    return 0;
+                }
+
+                function updateDraftPos(idx, nx, ny) {
+                    var next = [];
+                    for (var i = 0; i < draftMons.length; i++) {
+                        var m = draftMons[i];
+                        next.push({
+                            name: m.name,
+                            x: i === idx ? Math.round(nx) : m.x,
+                            y: i === idx ? Math.round(ny) : m.y,
+                            lw: m.lw, lh: m.lh, scale: m.scale,
+                            width: m.width, height: m.height, primary: m.primary
+                        });
+                    }
+                    draftMons = next;
+                    dirty = true;
+                    arrangeMsg = "";
+                }
+
+                function placeRelative(side) {
+                    if (draftMons.length < 2) return;
+                    var mi = mainIndex();
+                    var ti = selIdx === mi ? (mi === 0 ? 1 : 0) : selIdx;
+                    var mainM = draftMons[mi], tgt = draftMons[ti];
+                    var nx = tgt.x, ny = tgt.y;
+                    if (side === "left") {
+                        nx = mainM.x - tgt.lw;
+                        if (ny < mainM.y - tgt.lh || ny > mainM.y + mainM.lh) ny = mainM.y + Math.round((mainM.lh - tgt.lh) / 2);
+                    } else if (side === "right") {
+                        nx = mainM.x + mainM.lw;
+                        if (ny < mainM.y - tgt.lh || ny > mainM.y + mainM.lh) ny = mainM.y + Math.round((mainM.lh - tgt.lh) / 2);
+                    } else if (side === "above") {
+                        ny = mainM.y - tgt.lh;
+                        nx = mainM.x + Math.round((mainM.lw - tgt.lw) / 2);
+                    } else if (side === "below") {
+                        ny = mainM.y + mainM.lh;
+                        nx = mainM.x + Math.round((mainM.lw - tgt.lw) / 2);
+                    }
+                    selIdx = ti;
+                    updateDraftPos(ti, nx, ny);
+                }
+
+                function alignHeight(mode) {
+                    if (draftMons.length < 2) return;
+                    var mi = mainIndex();
+                    var ti = selIdx === mi ? (mi === 0 ? 1 : 0) : selIdx;
+                    var mainM = draftMons[mi], tgt = draftMons[ti];
+                    var ny = mainM.y;
+                    if (mode === "center") ny = mainM.y + Math.round((mainM.lh - tgt.lh) / 2);
+                    else if (mode === "bottom") ny = mainM.y + mainM.lh - tgt.lh;
+                    selIdx = ti;
+                    updateDraftPos(ti, tgt.x, ny);
+                }
+
+                function applyArrangement() {
+                    if (draftMons.length === 0) return;
+                    arrangeMsg = I18n.tr("Applying…");
+                    applyArrProc.command = ["python3", prefsWindow.ryokuBridge, "monitors-apply", JSON.stringify(draftMons)];
+                    applyArrProc.running = true;
+                }
+
+                Process {
+                    id: applyArrProc
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try {
+                                var r = JSON.parse(text);
+                                dispPane.arrangeMsg = r.ok ? I18n.tr("Layout applied & saved") : (r.err || I18n.tr("Apply failed"));
+                                if (r.ok) dispPane.dirty = false;
+                            } catch (e) { dispPane.arrangeMsg = I18n.tr("Layout applied"); dispPane.dirty = false; }
+                            root.refreshMons();
+                            syncAfterApply.restart();
+                        }
+                    }
+                }
+                Timer { id: syncAfterApply; interval: 650; onTriggered: dispPane.syncDraft() }
+                Connections {
+                    target: root
+                    function onMonListChanged() { if (!dispPane.dirty) dispPane.syncDraft(); }
+                }
+                Component.onCompleted: { root.refreshMons(); syncDraft(); }
                 SCard {
                     t: pal
                     SRow {
@@ -3068,6 +3816,195 @@ Scope {
                             t: pal; leftLabel: I18n.tr("Less Warm"); rightLabel: I18n.tr("More Warm")
                             value: root.bar ? 1 - (root.bar.nightTemp - 2500) / 3500 : 0.5
                             onMoved: v => { if (root.bar) root.bar.setNightTemp(Math.round(2500 + (1 - v) * 3500)); }
+                        }
+                    }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Arrangement"); visible: dispPane.draftMons.length > 1 }
+                SCard {
+                    id: arrCard
+                    t: pal
+                    visible: dispPane.draftMons.length > 1
+                    readonly property var selMon: (dispPane.selIdx >= 0 && dispPane.selIdx < dispPane.draftMons.length) ? dispPane.draftMons[dispPane.selIdx] : null
+                    readonly property var mainMon: dispPane.draftMons.length > 0 ? dispPane.draftMons[dispPane.mainIndex()] : null
+                    readonly property int relY: (selMon && mainMon) ? (selMon.y - mainMon.y) : 0
+
+                    // Visual drag-and-drop canvas
+                    Item {
+                        id: arrangeBox
+                        width: parent.width
+                        height: 210
+                        clip: true
+
+                        readonly property var bounds: {
+                            var ms = dispPane.draftMons;
+                            if (!ms || ms.length === 0) return { minX: 0, minY: 0, maxX: 1920, maxY: 1080 };
+                            var minX = ms[0].x, minY = ms[0].y, maxX = ms[0].x + ms[0].lw, maxY = ms[0].y + ms[0].lh;
+                            for (var i = 1; i < ms.length; i++) {
+                                minX = Math.min(minX, ms[i].x);
+                                minY = Math.min(minY, ms[i].y);
+                                maxX = Math.max(maxX, ms[i].x + ms[i].lw);
+                                maxY = Math.max(maxY, ms[i].y + ms[i].lh);
+                            }
+                            return { minX: minX, minY: minY, maxX: maxX, maxY: maxY };
+                        }
+                        readonly property real spanW: Math.max(800, bounds.maxX - bounds.minX)
+                        readonly property real spanH: Math.max(600, bounds.maxY - bounds.minY)
+                        readonly property real fitScale: Math.min((width - 56) / spanW, (height - 44) / spanH, 0.12)
+                        readonly property real offX: (width - spanW * fitScale) / 2 - bounds.minX * fitScale
+                        readonly property real offY: (height - spanH * fitScale) / 2 - bounds.minY * fitScale
+
+                        Text {
+                            x: 14; y: 10
+                            text: I18n.tr("Drag a display to position it left/right and align vertical height")
+                            color: pal.text3; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 11
+                        }
+
+                        Repeater {
+                            model: dispPane.draftMons
+                            delegate: Rectangle {
+                                id: monTile
+                                required property var modelData
+                                required property int index
+                                readonly property bool sel: dispPane.selIdx === index
+                                property bool dragging: false
+                                property real dragStartX: 0
+                                property real dragStartY: 0
+                                property real origMonX: 0
+                                property real origMonY: 0
+
+                                x: Math.round(arrangeBox.offX + modelData.x * arrangeBox.fitScale)
+                                y: Math.round(arrangeBox.offY + modelData.y * arrangeBox.fitScale)
+                                width: Math.max(68, Math.round(modelData.lw * arrangeBox.fitScale))
+                                height: Math.max(44, Math.round(modelData.lh * arrangeBox.fitScale))
+                                radius: 7
+                                z: dragging ? 20 : (sel ? 10 : 1)
+                                color: sel ? Qt.rgba(pal.accent.r, pal.accent.g, pal.accent.b, pal.dark ? 0.34 : 0.22)
+                                           : (pal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
+                                border.width: sel ? 2 : 1
+                                border.color: sel ? pal.accent : pal.cardBorder
+
+                                // Top bar indicator on main display (macOS Displays style)
+                                Rectangle {
+                                    visible: monTile.modelData.primary
+                                    x: 2; y: 2; width: parent.width - 4; height: 6; radius: 3
+                                    color: pal.accent
+                                }
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    width: parent.width - 10
+                                    spacing: 1
+                                    Text {
+                                        width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                        text: monTile.modelData.name
+                                        color: pal.text; font.family: root.fontForWeight(Font.DemiBold, pal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                    }
+                                    Text {
+                                        width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                        text: monTile.modelData.lw + "×" + monTile.modelData.lh
+                                        color: pal.text2; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 10
+                                    }
+                                    Text {
+                                        width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                        text: "(" + monTile.modelData.x + ", " + monTile.modelData.y + ")"
+                                        color: pal.text3; font.family: "monospace"; font.pixelSize: 9
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: monTile.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    onPressed: mouse => {
+                                        dispPane.selIdx = monTile.index;
+                                        monTile.dragging = true;
+                                        var pt = mapToItem(arrangeBox, mouse.x, mouse.y);
+                                        monTile.dragStartX = pt.x;
+                                        monTile.dragStartY = pt.y;
+                                        monTile.origMonX = monTile.modelData.x;
+                                        monTile.origMonY = monTile.modelData.y;
+                                    }
+                                    onPositionChanged: mouse => {
+                                        if (!monTile.dragging) return;
+                                        var pt = mapToItem(arrangeBox, mouse.x, mouse.y);
+                                        var dx = (pt.x - monTile.dragStartX) / arrangeBox.fitScale;
+                                        var dy = (pt.y - monTile.dragStartY) / arrangeBox.fitScale;
+                                        var nx = Math.round(monTile.origMonX + dx);
+                                        var ny = Math.round(monTile.origMonY + dy);
+                                        var myW = monTile.modelData.lw, myH = monTile.modelData.lh;
+                                        var snap = 48;
+                                        for (var j = 0; j < dispPane.draftMons.length; j++) {
+                                            if (j === monTile.index) continue;
+                                            var o = dispPane.draftMons[j];
+                                            if (Math.abs((nx + myW) - o.x) < snap) nx = o.x - myW;
+                                            else if (Math.abs(nx - (o.x + o.lw)) < snap) nx = o.x + o.lw;
+                                            else if (Math.abs(nx - o.x) < snap) nx = o.x;
+                                            if (Math.abs(ny - o.y) < snap) ny = o.y;
+                                            else if (Math.abs((ny + myH / 2) - (o.y + o.lh / 2)) < snap) ny = o.y + Math.round((o.lh - myH) / 2);
+                                            else if (Math.abs((ny + myH) - (o.y + o.lh)) < snap) ny = o.y + o.lh - myH;
+                                            else if (Math.abs((ny + myH) - o.y) < snap) ny = o.y - myH;
+                                            else if (Math.abs(ny - (o.y + o.lh)) < snap) ny = o.y + o.lh;
+                                        }
+                                        dispPane.updateDraftPos(monTile.index, nx, ny);
+                                    }
+                                    onReleased: monTile.dragging = false
+                                }
+                            }
+                        }
+                    }
+
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Position relative to main")
+                        subtitle: arrCard.selMon ? (I18n.tr("Selected: ") + arrCard.selMon.name) : ""
+                        Row {
+                            spacing: 6
+                            SButton { t: pal; text: I18n.tr("Left"); onClicked: dispPane.placeRelative("left") }
+                            SButton { t: pal; text: I18n.tr("Right"); onClicked: dispPane.placeRelative("right") }
+                            SButton { t: pal; text: I18n.tr("Above"); onClicked: dispPane.placeRelative("above") }
+                            SButton { t: pal; text: I18n.tr("Below"); onClicked: dispPane.placeRelative("below") }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Vertical height alignment")
+                        valueText: (arrCard.relY >= 0 ? "+" : "") + arrCard.relY + " px"
+                        subtitle: I18n.tr("Adjust vertical offset relative to the main display")
+                        Row {
+                            spacing: 6
+                            SButton { t: pal; text: I18n.tr("Top"); onClicked: dispPane.alignHeight("top") }
+                            SButton { t: pal; text: I18n.tr("Center"); onClicked: dispPane.alignHeight("center") }
+                            SButton { t: pal; text: I18n.tr("Bottom"); onClicked: dispPane.alignHeight("bottom") }
+                            SButton {
+                                t: pal; text: "−20"
+                                onClicked: {
+                                    var m = dispPane.draftMons[dispPane.selIdx];
+                                    if (m) dispPane.updateDraftPos(dispPane.selIdx, m.x, m.y - 20);
+                                }
+                            }
+                            SButton {
+                                t: pal; text: "+20"
+                                onClicked: {
+                                    var m = dispPane.draftMons[dispPane.selIdx];
+                                    if (m) dispPane.updateDraftPos(dispPane.selIdx, m.x, m.y + 20);
+                                }
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: dispPane.arrangeMsg !== "" ? dispPane.arrangeMsg : (dispPane.dirty ? I18n.tr("Arrangement modified (unsaved)") : I18n.tr("Arrangement matches live layout"))
+                        Row {
+                            spacing: 6
+                            SButton {
+                                t: pal; text: I18n.tr("Reset")
+                                enabled: dispPane.dirty
+                                onClicked: dispPane.syncDraft()
+                            }
+                            SButton {
+                                t: pal; text: I18n.tr("Apply Arrangement")
+                                enabled: dispPane.dirty
+                                onClicked: dispPane.applyArrangement()
+                            }
                         }
                     }
                 }
@@ -3179,7 +4116,33 @@ Scope {
                                 }
                             }
                         }
+                        SRow {
+                            id: scaleRow
+                            t: pal; title: I18n.tr("UI Scale"); visible: root.modeControlSupported
+                            readonly property var scaleSteps: [1.0, 1.25, 1.5, 2.0]
+                            SSegmented {
+                                t: pal
+                                model: ["1×", "1.25×", "1.5×", "2×"]
+                                segWidth: 56
+                                current: {
+                                    var sc = Number(monCard.modelData.scale || 1.0), best = 0, diff = 99;
+                                    for (var i = 0; i < scaleRow.scaleSteps.length; i++) {
+                                        var d = Math.abs(sc - scaleRow.scaleSteps[i]);
+                                        if (d < diff) { diff = d; best = i; }
+                                    }
+                                    return best;
+                                }
+                                onPicked: i => root.applyScale(monCard.modelData.name, scaleRow.scaleSteps[i])
+                            }
+                        }
                     }
+                }
+                Row {
+                    spacing: 8
+                    SButton { t: pal; text: I18n.tr("Mirror / Extend"); onClicked: { Quickshell.execDetached(["ryoku-monitor", "toggle"]); monRefreshSoon.restart(); } }
+                    SButton { t: pal; text: I18n.tr("Auto-Scale (DPI)"); onClicked: { Quickshell.execDetached(["ryoku-monitor", "autoscale"]); monRefreshSoon.restart(); } }
+                    SButton { t: pal; text: I18n.tr("Persist Layout"); onClicked: Quickshell.execDetached(["ryoku-monitor", "persist"]) }
+                    SButton { t: pal; text: I18n.tr("Ryoku Displays"); onClicked: Quickshell.execDetached(["ryoku-shell", "hub", "open", "displays"]) }
                 }
             }
         }
@@ -3235,10 +4198,11 @@ Scope {
                     t: pal
                     SRow {
                         t: pal; title: I18n.tr("Output volume")
+                        valueText: (root.bar ? (root.bar.muted ? 0 : Math.round(root.bar.volume * 100)) : 0) + "%"
                         SSlider { t: pal; value: root.bar ? (root.bar.muted ? 0 : root.bar.volume) : 0; onMoved: v => { if (root.bar) root.bar.setVolume(v); } }
                     }
                     SRow {
-                        t: pal; title: I18n.tr("Mute")
+                        t: pal; title: I18n.tr("Mute output")
                         SSwitch { t: pal; checked: root.bar ? root.bar.muted : false; onToggled: v => { if (root.bar && root.bar.muted !== v) root.bar.toggleMute(); } }
                     }
                     Repeater {
@@ -3259,7 +4223,12 @@ Scope {
                     t: pal
                     SRow {
                         t: pal; title: I18n.tr("Input volume")
+                        valueText: (sndPane.src && sndPane.src.audio ? (sndPane.src.audio.muted ? 0 : Math.round(sndPane.src.audio.volume * 100)) : 0) + "%"
                         SSlider { t: pal; value: sndPane.src && sndPane.src.audio ? sndPane.src.audio.volume : 0; onMoved: v => { if (sndPane.src && sndPane.src.audio) sndPane.src.audio.volume = v; } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Mute microphone")
+                        SSwitch { t: pal; checked: sndPane.src && sndPane.src.audio ? sndPane.src.audio.muted : false; onToggled: v => { if (sndPane.src && sndPane.src.audio) sndPane.src.audio.muted = v; } }
                     }
                     Repeater {
                         model: sndPane.ins
@@ -3298,33 +4267,67 @@ Scope {
             }
         }
 
-        // ── Lock Screen ──
+        // ── Lock Screen (qylock · macos-tahoe) ──
         Component {
             id: paneLock
             Column {
                 id: lockPane
                 spacing: 10
-                property string slot: "top"
-                Component.onCompleted: slotGet.running = true
-                Process { id: slotGet; command: ["sh", "-c", "jq -r '.mediaSlot // \"top\"' \"$HOME/.config/maclock/settings.json\" 2>/dev/null || echo top"]
-                          stdout: StdioCollector { onStreamFinished: lockPane.slot = text.trim() === "bottom" ? "bottom" : "top" } }
+                property string activeTheme: ""
+                property var lockSkins: []
+                Component.onCompleted: { themeGet.running = true; lockListProc.running = true; }
+                Process {
+                    id: themeGet
+                    command: ["sh", "-c", "cat \"${XDG_CONFIG_HOME:-$HOME/.config}/qylock/theme\" 2>/dev/null || echo ''"]
+                    stdout: StdioCollector { onStreamFinished: lockPane.activeTheme = text.trim() }
+                }
+                Process {
+                    id: lockListProc
+                    command: ["python3", prefsWindow.ryokuBridge, "system-read"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try {
+                                var d = JSON.parse(text);
+                                if (d.lockActive) lockPane.activeTheme = d.lockActive;
+                                if (Array.isArray(d.lockSkins)) lockPane.lockSkins = d.lockSkins;
+                            } catch (e) {}
+                        }
+                    }
+                }
                 SCard {
                     t: pal
                     SRow {
-                        t: pal; title: I18n.tr("Now Playing position")
-                        subtitle: I18n.tr("You can also drag it on the lock screen")
-                        SSegmented {
-                            t: pal; model: ["Under Clock", "Above Password"]; segWidth: 110
-                            current: lockPane.slot === "bottom" ? 1 : 0
+                        t: pal
+                        title: I18n.tr("qylock Theme")
+                        subtitle: lockPane.activeTheme === "macos-tahoe"
+                                  ? I18n.tr("macos-tahoe active (~/.local/share/qylock/themes/macos-tahoe)")
+                                  : I18n.tr("Active theme: ") + (lockPane.activeTheme || I18n.tr("default"))
+                        MacParts.SPopUp {
+                            t: pal
+                            visible: lockPane.lockSkins.length > 0
+                            model: lockPane.lockSkins.map(function (s) { return s.name || s.slug; })
+                            current: {
+                                for (var i = 0; i < lockPane.lockSkins.length; i++) {
+                                    if (lockPane.lockSkins[i].slug === lockPane.activeTheme) return i;
+                                }
+                                return 0;
+                            }
                             onPicked: i => {
-                                lockPane.slot = i === 1 ? "bottom" : "top";
-                                Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/maclock\" && printf '{\\n  \"mediaSlot\": \"%s\"\\n}\\n' \"$1\" > \"$HOME/.config/maclock/settings.json\"", "sh", lockPane.slot]);
+                                var sk = lockPane.lockSkins[i];
+                                if (!sk) return;
+                                Quickshell.execDetached(["ryoku-hub", "lock", "set", sk.slug]);
+                                lockPane.activeTheme = sk.slug;
                             }
                         }
                     }
                     SRow {
-                        t: pal; title: I18n.tr("Album background when the cover is enlarged")
+                        t: pal; title: I18n.tr("Album artwork background")
+                        subtitle: I18n.tr("Fill the lock screen backdrop with enlarged cover art while media plays")
                         SSwitch { t: pal; checked: root.bar ? root.bar.lockArtBackground : true; onToggled: v => { if (root.bar) root.bar.lockArtBackground = v; } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Show battery percentage")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.showBatteryPercent : true; onToggled: v => { if (root.bar) root.bar.showBatteryPercent = v; } }
                     }
                     SRow {
                         t: pal; title: I18n.tr("24-hour clock")
@@ -3333,9 +4336,7 @@ Scope {
                     }
                 }
                 // ── Clock ──
-                // the clock fonts, loaded straight from their files so the previews never fall back to another face
-                FontLoader { id: fNunito; source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/Nunito/Nunito.ttf" }
-                FontLoader { id: fSerif; source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/NotoSerifDisplay/NotoSerifDisplay.ttf" }
+                FontLoader { id: fRounded; source: Qt.resolvedUrl("assets/fonts/OpenRunde-Semibold.otf") }
                 SLabel { t: pal; text: I18n.tr("Clock"); font.weight: Font.DemiBold; topPadding: 6 }
                 SCard {
                     t: pal
@@ -3347,11 +4348,11 @@ Scope {
                             spacing: 10
                             Repeater {
                                 model: [
-                                    { id: "glass",   name: "Glass",   fam: fNunito.status === FontLoader.Ready ? fNunito.name : "Nunito", w: 680, tall: false, liquid: false },
-                                    { id: "classic", name: "Classic", fam: fNunito.status === FontLoader.Ready ? fNunito.name : "Nunito",             w: 640, tall: false, liquid: false },
-                                    { id: "serif",   name: "Serif",   fam: fSerif.status === FontLoader.Ready ? fSerif.name : "Noto Serif Display", w: 560, tall: false, liquid: false },
-                                    { id: "liquid",  name: "Liquid",  fam: fNunito.status === FontLoader.Ready ? fNunito.name : "Nunito", w: 560, tall: false, liquid: true },
-                                    { id: "thin",    name: "Thin",    fam: fNunito.status === FontLoader.Ready ? fNunito.name : "Nunito",             w: 220, tall: false, liquid: true }
+                                    { id: "glass",   name: "Glass",   fam: fRounded.status === FontLoader.Ready ? fRounded.name : "Open Runde", w: 680, tall: false, liquid: false },
+                                    { id: "classic", name: "Classic", fam: fRounded.status === FontLoader.Ready ? fRounded.name : "Open Runde", w: 640, tall: false, liquid: false },
+                                    { id: "serif",   name: "Serif",   fam: "serif", w: 560, tall: false, liquid: false },
+                                    { id: "liquid",  name: "Liquid",  fam: fRounded.status === FontLoader.Ready ? fRounded.name : "Open Runde", w: 560, tall: false, liquid: true },
+                                    { id: "thin",    name: "Thin",    fam: fRounded.status === FontLoader.Ready ? fRounded.name : "Open Runde", w: 220, tall: false, liquid: true }
                                 ]
                                 delegate: Column {
                                     id: tile
@@ -3452,16 +4453,8 @@ Scope {
                 }
                 Row {
                     spacing: 8
-                    // a 6-second look at the lock screen (no real lock) with the settings above
-                    SButton {
-                        t: pal; text: I18n.tr("Preview")
-                        onClicked: {
-                            var b = root.bar;
-                            var cfg = JSON.stringify({ f: b.lockClockFont, w: b.lockClockWeight, m: b.lockClockMaterial, i: b.lockClockIntensity, c: b.lockClockTint, d: b.lockClockDate });
-                            Quickshell.execDetached(["sh", "-c", "MACLOCK_PREVIEW=1 MACLOCK_CLOCK=\"$1\" timeout 6 qs -c MacLock >/dev/null 2>&1", "sh", cfg]);
-                        }
-                    }
-                    SButton { t: pal; text: I18n.tr("Lock Screen Now"); onClicked: { prefsWindow.visible = false; Quickshell.execDetached(["sh", "-c", "pgrep -f -- \"-c [M]acLock\" >/dev/null 2>&1 || qs -c MacLock"]); } }
+                    SButton { t: pal; text: I18n.tr("Lock Screen Now"); onClicked: { prefsWindow.visible = false; Quickshell.execDetached(["ryoku-shell", "lock"]); } }
+                    SButton { t: pal; text: I18n.tr("Open Ryoku Lockscreen"); onClicked: Quickshell.execDetached(["ryoku-shell", "hub", "open", "lockscreen"]) }
                 }
             }
         }
@@ -3506,6 +4499,429 @@ Scope {
                     id: picProc
                     command: ["sh", "-c", "f=$(zenity --file-selection --title='Choose a picture' --file-filter='Images | *.png *.jpg *.jpeg *.webp' 2>/dev/null || kdialog --getopenfilename \"$HOME/Pictures\" 'image/png image/jpeg image/webp' 2>/dev/null); [ -n \"$f\" ] && magick \"$f\" -resize 512x512^ -gravity center -extent 512x512 \"$HOME/.face\" && echo ok"]
                     stdout: StdioCollector { onStreamFinished: if (text.indexOf("ok") >= 0) upic.ver++ }
+                }
+            }
+        }
+
+        // ── Window Manager (Hyprland + Ryoku Hub) ──
+        Component {
+            id: paneWM
+            Column {
+                id: wmPane
+                spacing: 10
+                property var dData: null
+                property string newAutostart: ""
+                Component.onCompleted: wmReadProc.running = true
+                Process {
+                    id: wmReadProc
+                    command: ["python3", prefsWindow.ryokuBridge, "desktop-read"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try { wmPane.dData = JSON.parse(text); } catch (e) {}
+                        }
+                    }
+                }
+                Timer { id: wmReloadSoon; interval: 500; onTriggered: if (!wmReadProc.running) wmReadProc.running = true }
+                readonly property var app: (dData && dData.appearance) ? dData.appearance : ({})
+                readonly property var cur: (dData && dData.cursor) ? dData.cursor : ({})
+                readonly property var autostartList: (dData && Array.isArray(dData.autostart)) ? dData.autostart : []
+                readonly property var iconList: (dData && Array.isArray(dData.iconThemes)) ? dData.iconThemes : []
+                readonly property var cursorList: (dData && Array.isArray(dData.cursors)) ? dData.cursors : []
+                readonly property var hyprPlugs: (dData && Array.isArray(dData.hyprPlugins)) ? dData.hyprPlugins : []
+                readonly property var ryokuPlugs: (dData && Array.isArray(dData.ryokuPlugins)) ? dData.ryokuPlugins : []
+                readonly property int staleCount: hyprPlugs.filter(function (p) { return p.status === "stale"; }).length
+
+                SLabel { t: pal; header: true; text: I18n.tr("Tiling & Window Geometry") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Tiling layout")
+                        subtitle: I18n.tr("Applies via Ryoku desktop config and updates Hyprland")
+                        SSegmented {
+                            t: pal; model: ["Master", "Dwindle", "Scrolling"]; segWidth: 82
+                            current: Math.max(0, ["master", "dwindle", "scrolling"].indexOf(String(wmPane.app.layout || "master")))
+                            onPicked: i => {
+                                prefsWindow.ryokuDesktopSet("appearance.layout", ["master", "dwindle", "scrolling"][i]);
+                                wmReloadSoon.restart();
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Inner gaps")
+                        valueText: Number(wmPane.app.gapsIn !== undefined ? wmPane.app.gapsIn : 4) + " px"
+                        SSlider {
+                            t: pal; from: 0; to: 24; stepSize: 1
+                            value: Number(wmPane.app.gapsIn !== undefined ? wmPane.app.gapsIn : 4)
+                            onMoved: v => { prefsWindow.ryokuDesktopSet("appearance.gapsIn", Math.round(v)); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Outer gaps")
+                        valueText: Number(wmPane.app.gapsOut !== undefined ? wmPane.app.gapsOut : 6) + " px"
+                        SSlider {
+                            t: pal; from: 0; to: 32; stepSize: 1
+                            value: Number(wmPane.app.gapsOut !== undefined ? wmPane.app.gapsOut : 6)
+                            onMoved: v => { prefsWindow.ryokuDesktopSet("appearance.gapsOut", Math.round(v)); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Window rounding")
+                        valueText: Number(wmPane.app.rounding !== undefined ? wmPane.app.rounding : 6) + " px"
+                        SSlider {
+                            t: pal; from: 0; to: 24; stepSize: 1
+                            value: Number(wmPane.app.rounding !== undefined ? wmPane.app.rounding : 6)
+                            onMoved: v => { prefsWindow.ryokuDesktopSet("appearance.rounding", Math.round(v)); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Border width")
+                        valueText: Number(wmPane.app.borderSize !== undefined ? wmPane.app.borderSize : 2) + " px"
+                        SSlider {
+                            t: pal; from: 0; to: 6; stepSize: 1
+                            value: Number(wmPane.app.borderSize !== undefined ? wmPane.app.borderSize : 2)
+                            onMoved: v => { prefsWindow.ryokuDesktopSet("appearance.borderSize", Math.round(v)); wmReloadSoon.restart(); }
+                        }
+                    }
+                }
+
+                SLabel { t: pal; header: true; text: I18n.tr("Compositor Effects") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Inactive window opacity")
+                        valueText: Math.round(Number(wmPane.app.inactiveOpacity !== undefined ? wmPane.app.inactiveOpacity : 0.9) * 100) + "%"
+                        SSlider {
+                            t: pal; from: 0.5; to: 1.0; stepSize: 0.02
+                            value: Number(wmPane.app.inactiveOpacity !== undefined ? wmPane.app.inactiveOpacity : 0.9)
+                            onMoved: v => { prefsWindow.ryokuDesktopSet("appearance.inactiveOpacity", Math.round(v * 100) / 100); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Dim inactive windows")
+                        SSwitch {
+                            t: pal; checked: Boolean(wmPane.app.dimInactive)
+                            onToggled: v => { prefsWindow.ryokuDesktopSet("appearance.dimInactive", v); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Hyprland blur")
+                        SSwitch {
+                            t: pal; checked: wmPane.app.blurEnabled !== false
+                            onToggled: v => { prefsWindow.ryokuDesktopSet("appearance.blurEnabled", v); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Hyprland animations")
+                        SSwitch {
+                            t: pal; checked: Boolean(wmPane.app.animations)
+                            onToggled: v => { prefsWindow.ryokuDesktopSet("appearance.animations", v); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Window drop shadows")
+                        SSwitch {
+                            t: pal; checked: Boolean(wmPane.app.shadowEnabled)
+                            onToggled: v => { prefsWindow.ryokuDesktopSet("appearance.shadowEnabled", v); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Animated border gradient")
+                        SSwitch {
+                            t: pal; checked: Boolean(wmPane.app.animatedBorder)
+                            onToggled: v => { prefsWindow.ryokuDesktopSet("appearance.animatedBorder", v); wmReloadSoon.restart(); }
+                        }
+                    }
+                }
+
+                SLabel { t: pal; header: true; text: I18n.tr("Cursor & Icon Theme") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Cursor theme")
+                        MacParts.SPopUp {
+                            t: pal
+                            visible: wmPane.cursorList.length > 0
+                            model: wmPane.cursorList
+                            current: Math.max(0, wmPane.cursorList.indexOf(String(wmPane.cur.theme || "Bibata-Material-Ryoku")))
+                            onPicked: i => { prefsWindow.ryokuDesktopSet("cursor.theme", wmPane.cursorList[i]); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Cursor size")
+                        valueText: Number(wmPane.cur.size || 20) + " px"
+                        SSlider {
+                            t: pal; from: 16; to: 48; stepSize: 2
+                            value: Number(wmPane.cur.size || 20)
+                            onMoved: v => { prefsWindow.ryokuDesktopSet("cursor.size", Math.round(v)); wmReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("System icon theme")
+                        subtitle: I18n.tr("Gokko Dock uses WhiteSur-dark automatically when active")
+                        MacParts.SPopUp {
+                            t: pal
+                            visible: wmPane.iconList.length > 0
+                            model: wmPane.iconList.map(function (it) { return it.name || it.code; })
+                            current: {
+                                var curCode = wmPane.dData ? String(wmPane.dData.iconTheme || "") : "";
+                                for (var i = 0; i < wmPane.iconList.length; i++) if (wmPane.iconList[i].code === curCode) return i;
+                                return 0;
+                            }
+                            onPicked: i => {
+                                var item = wmPane.iconList[i];
+                                if (!item) return;
+                                Quickshell.execDetached(["ryoku-hub", "desktop", "icon-theme", "set", item.code]);
+                                wmReloadSoon.restart();
+                            }
+                        }
+                    }
+                }
+
+                SLabel { t: pal; header: true; text: I18n.tr("Autostart Commands") }
+                SCard {
+                    t: pal
+                    Repeater {
+                        model: wmPane.autostartList
+                        delegate: SRow {
+                            required property var modelData
+                            required property int index
+                            t: pal
+                            title: String(modelData.command || "")
+                            SButton {
+                                t: pal; destructive: true; text: I18n.tr("Remove")
+                                onClicked: {
+                                    Quickshell.execDetached(["python3", prefsWindow.ryokuBridge, "autostart-remove", String(index)]);
+                                    wmReloadSoon.restart();
+                                }
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Add startup command")
+                        Row {
+                            spacing: 6
+                            Rectangle {
+                                width: 210; height: 26; radius: 6
+                                color: pal.ctrl; border.width: 1; border.color: pal.cardBorder
+                                TextInput {
+                                    id: asInput
+                                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                    verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true
+                                    color: pal.text; selectionColor: pal.accent
+                                    font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 12
+                                    onTextChanged: wmPane.newAutostart = text
+                                }
+                            }
+                            SButton {
+                                t: pal; text: I18n.tr("Add")
+                                enabled: wmPane.newAutostart.trim() !== ""
+                                onClicked: {
+                                    Quickshell.execDetached(["python3", prefsWindow.ryokuBridge, "autostart-add", wmPane.newAutostart.trim()]);
+                                    asInput.text = "";
+                                    wmReloadSoon.restart();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SLabel { t: pal; header: true; text: I18n.tr("Extensions & Hyprland Plugins") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Hyprland plugins")
+                        subtitle: wmPane.staleCount > 0 ? (wmPane.staleCount + I18n.tr(" built for older Hyprland ABI")) : I18n.tr("All installed plugins match current ABI")
+                        SButton {
+                            t: pal; text: I18n.tr("Rebuild Stale")
+                            visible: wmPane.staleCount > 0
+                            onClicked: { Quickshell.execDetached(["ryoku-hub", "desktop", "plugins", "rebuild", "--stale"]); wmReloadSoon.restart(); }
+                        }
+                    }
+                    Repeater {
+                        model: wmPane.ryokuPlugs
+                        delegate: SRow {
+                            required property var modelData
+                            t: pal
+                            title: modelData.name + (modelData.version ? " v" + modelData.version : "")
+                            subtitle: (modelData.enabled ? I18n.tr("Enabled") : I18n.tr("Disabled")) + (modelData.host ? " · " + modelData.host : "")
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Keyboard & Mouse ──
+        Component {
+            id: paneInput
+            Column {
+                id: inPane
+                spacing: 10
+                property var dData: null
+                Component.onCompleted: inReadProc.running = true
+                Process {
+                    id: inReadProc
+                    command: ["python3", prefsWindow.ryokuBridge, "desktop-read"]
+                    stdout: StdioCollector { onStreamFinished: { try { inPane.dData = JSON.parse(text); } catch (e) {} } }
+                }
+                Timer { id: inReloadSoon; interval: 450; onTriggered: if (!inReadProc.running) inReadProc.running = true }
+                readonly property var inp: (dData && dData.input) ? dData.input : ({})
+                SLabel {
+                    t: pal
+                    visible: root.bar && root.bar.compositorName !== "hyprland"
+                    text: I18n.tr("Input controls are managed by Ryoku on this compositor.")
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Keyboard") }
+                SCard {
+                    t: pal
+                    enabled: root.bar && root.bar.compositorName === "hyprland"
+                    opacity: enabled ? 1 : 0.5
+                    SRow {
+                        t: pal; title: I18n.tr("Keyboard layouts")
+                        subtitle: I18n.tr("Current: ") + (inPane.inp.kbLayout || "latam")
+                        SSegmented {
+                            t: pal; model: ["latam,br", "latam", "us", "es"]; segWidth: 66
+                            current: Math.max(0, ["latam,br", "latam", "us", "es"].indexOf(String(inPane.inp.kbLayout || "latam,br")))
+                            onPicked: i => { prefsWindow.ryokuDesktopSet("input.kbLayout", ["latam,br", "latam", "us", "es"][i]); inReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Key repeat rate")
+                        valueText: (root.bar ? root.bar.kbRepeatRate : 35) + " /s"
+                        SSlider { t: pal; leftLabel: I18n.tr("Slow"); rightLabel: I18n.tr("Fast"); from: 10; to: 80; value: root.bar ? root.bar.kbRepeatRate : 35; onMoved: v => { if (root.bar) root.bar.kbRepeatRate = Math.round(v); } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Delay until repeat")
+                        valueText: (root.bar ? root.bar.kbRepeatDelay : 250) + " ms"
+                        SSlider { t: pal; leftLabel: I18n.tr("Long"); rightLabel: I18n.tr("Short"); from: 0; to: 1; value: root.bar ? 1 - (root.bar.kbRepeatDelay - 150) / 650 : 0.6; onMoved: v => { if (root.bar) root.bar.kbRepeatDelay = Math.round(150 + (1 - v) * 650); } }
+                    }
+                }
+                SLabel { t: pal; header: true; text: I18n.tr("Mouse & Window Focus") }
+                SCard {
+                    t: pal
+                    enabled: root.bar && root.bar.compositorName === "hyprland"
+                    opacity: enabled ? 1 : 0.5
+                    SRow {
+                        t: pal; title: I18n.tr("Acceleration profile")
+                        subtitle: I18n.tr("Flat keeps 1:1 raw input without pointer acceleration")
+                        SSegmented {
+                            t: pal; model: ["Flat", "Adaptive"]; segWidth: 82
+                            current: String(inPane.inp.accelProfile || "flat") === "adaptive" ? 1 : 0
+                            onPicked: i => { prefsWindow.ryokuDesktopSet("input.accelProfile", i === 1 ? "adaptive" : "flat"); inReloadSoon.restart(); }
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Tracking speed")
+                        valueText: Number(root.bar ? root.bar.mouseSens : 0).toFixed(2)
+                        SSlider { t: pal; leftLabel: I18n.tr("Slow"); rightLabel: I18n.tr("Fast"); from: -1; to: 1; value: root.bar ? root.bar.mouseSens : 0; onMoved: v => { if (root.bar) root.bar.mouseSens = Math.round(v * 100) / 100; } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Natural scrolling")
+                        subtitle: I18n.tr("Content tracks scroll direction")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.mouseNatural : false; onToggled: v => { if (root.bar) root.bar.mouseNatural = v; } }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Focus follows mouse")
+                        SSegmented {
+                            t: pal; model: ["Off", "Hover", "Strict"]; segWidth: 68
+                            current: Math.max(0, Math.min(2, Number(inPane.inp.followMouse !== undefined ? inPane.inp.followMouse : 1)))
+                            onPicked: i => { prefsWindow.ryokuDesktopSet("input.followMouse", i); inReloadSoon.restart(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Keybinds ──
+        Component {
+            id: paneKeybinds
+            Column {
+                id: kbPane
+                spacing: 10
+                property var allBinds: []
+                property string filterText: ""
+                Component.onCompleted: kbReadProc.running = true
+                Process {
+                    id: kbReadProc
+                    command: ["python3", prefsWindow.ryokuBridge, "keybinds-read"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try {
+                                var d = JSON.parse(text);
+                                if (Array.isArray(d.binds)) kbPane.allBinds = d.binds;
+                            } catch (e) {}
+                        }
+                    }
+                }
+                Timer { id: kbReloadSoon; interval: 450; onTriggered: if (!kbReadProc.running) kbReadProc.running = true }
+                readonly property var visibleBinds: {
+                    var q = filterText.trim().toLowerCase();
+                    if (q === "") return allBinds.slice(0, 60);
+                    return allBinds.filter(function (b) {
+                        var h = (b.category + " " + b.label + " " + b.chord + " " + b.hint).toLowerCase();
+                        return h.indexOf(q) >= 0;
+                    }).slice(0, 60);
+                }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Filter shortcuts")
+                        Row {
+                            spacing: 8
+                            Rectangle {
+                                width: 220; height: 26; radius: 6
+                                color: pal.ctrl; border.width: 1; border.color: pal.cardBorder
+                                TextInput {
+                                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                    verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true
+                                    color: pal.text; selectionColor: pal.accent
+                                    font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 12
+                                    onTextChanged: kbPane.filterText = text
+                                }
+                            }
+                            SButton {
+                                t: pal; text: I18n.tr("Cheatsheet")
+                                onClicked: Quickshell.execDetached(["sh", "-c", "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o /tmp/ryoku-keys.lock qs -c keys"])
+                            }
+                        }
+                    }
+                }
+                SCard {
+                    t: pal
+                    Repeater {
+                        model: kbPane.visibleBinds
+                        delegate: SRow {
+                            required property var modelData
+                            t: pal
+                            title: modelData.label
+                            subtitle: modelData.category + (modelData.hint ? " · " + modelData.hint : "")
+                            Row {
+                                spacing: 6
+                                Rectangle {
+                                    height: 22; radius: 6; anchors.verticalCenter: parent.verticalCenter
+                                    width: chTxt.implicitWidth + 14
+                                    color: pal.ctrl; border.width: 1; border.color: pal.cardBorder
+                                    Text {
+                                        id: chTxt; anchors.centerIn: parent
+                                        text: modelData.chord || modelData.default
+                                        color: pal.text; font.family: "monospace"; font.pixelSize: 11
+                                    }
+                                }
+                                SButton {
+                                    t: pal; text: I18n.tr("Reset")
+                                    visible: modelData.rebindable && modelData.chord !== "" && modelData.chord !== modelData.default
+                                    onClicked: {
+                                        Quickshell.execDetached(["ryoku-hub", "desktop", "set-rebind", modelData.default, ""]);
+                                        kbReloadSoon.restart();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                SLabel {
+                    t: pal
+                    text: I18n.tr("Showing ") + kbPane.visibleBinds.length + I18n.tr(" shortcuts. For custom chord editing, open Ryoku Keybinds.")
+                    MouseArea { anchors.fill: parent; onClicked: Quickshell.execDetached(["ryoku-shell", "hub", "open", "keybinds"]) }
                 }
             }
         }
@@ -3631,6 +5047,68 @@ Scope {
             Column {
                 id: aboutCol
                 spacing: 10
+                property bool confirmReset: false
+                property string sysHost: ""
+                property string sysKernel: ""
+                property string sysCpu: ""
+                property string sysMem: ""
+                property string gpuSummary: ""
+                property var ryokuInfo: null
+                property bool checkingUpdates: false
+                property string doctorSummary: ""
+                Component.onCompleted: { sysInfoProc.running = true; gpuReadProc.running = true; }
+                Process {
+                    id: sysInfoProc
+                    command: ["sh", "-c", "h=$(hostname 2>/dev/null); k=$(uname -r 2>/dev/null); c=$(awk -F: '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null | sed 's/^ *//'); m=$(free -h 2>/dev/null | awk '/Mem:/{print $3\" / \"$2}'); printf '%s\\t%s\\t%s\\t%s' \"$h\" \"$k\" \"$c\" \"$m\""]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            var f = text.trim().split("\t");
+                            if (f.length >= 4) {
+                                aboutCol.sysHost = f[0] || "";
+                                aboutCol.sysKernel = f[1] || "";
+                                aboutCol.sysCpu = f[2] || "";
+                                aboutCol.sysMem = f[3] || "";
+                            }
+                        }
+                    }
+                }
+                Process {
+                    id: gpuReadProc
+                    command: ["python3", prefsWindow.ryokuBridge, "system-read"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try {
+                                var d = JSON.parse(text);
+                                if (d.gpuModel) aboutCol.gpuSummary = d.gpuModel + (d.gpuDriver ? " (" + d.gpuDriver + ")" : "") + (d.gpuVramMb ? " · " + d.gpuVramMb + " MB" : "");
+                            } catch (e) {}
+                        }
+                    }
+                }
+                Process {
+                    id: updReadProc
+                    command: ["python3", prefsWindow.ryokuBridge, "updates-read"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            aboutCol.checkingUpdates = false;
+                            try {
+                                var d = JSON.parse(text);
+                                if (d.info) aboutCol.ryokuInfo = d.info;
+                            } catch (e) {}
+                        }
+                    }
+                }
+                Process {
+                    id: docProc
+                    command: ["python3", prefsWindow.ryokuBridge, "doctor-check"]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            try {
+                                var d = JSON.parse(text);
+                                aboutCol.doctorSummary = d.issues && d.issues.length > 0 ? d.issues.join(" · ") : (I18n.tr("Healthy (") + (d.summary || "ok") + ")");
+                            } catch (e) { aboutCol.doctorSummary = I18n.tr("Check completed"); }
+                        }
+                    }
+                }
 
                 SCard {
                     t: pal
@@ -3650,7 +5128,7 @@ Scope {
                             y: 108
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text: "Gokko"
+                            text: "Gokko 0.3.5-zsnow"
                             color: pal.text
                             font.family: root.fontForWeight(Font.DemiBold, pal.fam)
                             font.pixelSize: 21
@@ -3660,7 +5138,7 @@ Scope {
                             y: 138
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text: "Ryoku • Quickshell"
+                            text: "Arch Linux · Ryoku · Hyprland"
                             color: pal.text2
                             font.family: root.fontForWeight(Font.Normal, pal.fam)
                             font.pixelSize: 12
@@ -3671,22 +5149,61 @@ Scope {
                 SCard {
                     t: pal
                     SRow {
-                        t: pal
-                        title: I18n.tr("Configuration")
-                        Text {
-                            text: "~/.config/ryoku"
-                            color: pal.text2
-                            font.family: root.fontForWeight(Font.Normal, pal.fam)
-                            font.pixelSize: 13
+                        t: pal; title: I18n.tr("Host")
+                        Text { text: aboutCol.sysHost || "—"; color: pal.text2; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 13 }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Kernel")
+                        Text { text: aboutCol.sysKernel || "—"; color: pal.text2; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 13 }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Processor")
+                        Text { text: aboutCol.sysCpu || "—"; color: pal.text2; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 13 }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Graphics")
+                        Text { text: aboutCol.gpuSummary || "—"; color: pal.text2; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 13 }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Memory")
+                        Text { text: aboutCol.sysMem || "—"; color: pal.text2; font.family: root.fontForWeight(Font.Normal, pal.fam); font.pixelSize: 13 }
+                    }
+                }
+
+                SLabel { t: pal; header: true; text: I18n.tr("Ryoku Updates & Diagnostics") }
+                SCard {
+                    t: pal
+                    SRow {
+                        t: pal; title: I18n.tr("Ryoku Status")
+                        subtitle: aboutCol.checkingUpdates
+                                  ? I18n.tr("Checking upstream channel and packages…")
+                                  : (aboutCol.ryokuInfo
+                                     ? ((aboutCol.ryokuInfo.release || "") + " (" + (aboutCol.ryokuInfo.channel || "stable") + ") · " + (aboutCol.ryokuInfo.behind || "") + (aboutCol.ryokuInfo.snapshots ? (" · " + aboutCol.ryokuInfo.snapshots + " snapshots") : ""))
+                                     : I18n.tr("Click Check Status to inspect Ryoku channel and pending packages"))
+                        Row {
+                            spacing: 6
+                            SButton {
+                                t: pal; text: aboutCol.checkingUpdates ? I18n.tr("Checking…") : I18n.tr("Check Status")
+                                enabled: !aboutCol.checkingUpdates
+                                onClicked: { aboutCol.checkingUpdates = true; updReadProc.running = true; }
+                            }
+                            SButton {
+                                t: pal; text: I18n.tr("Update")
+                                onClicked: Quickshell.execDetached(["ryoku", "update", "--gui"])
+                            }
                         }
                     }
                     SRow {
-                        t: pal
-                        title: I18n.tr("Open configuration folder")
+                        t: pal; title: I18n.tr("Pending system packages")
+                        visible: aboutCol.ryokuInfo !== null && Boolean(aboutCol.ryokuInfo.system)
+                        subtitle: aboutCol.ryokuInfo ? (aboutCol.ryokuInfo.system || "") : ""
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("System Health (ryoku doctor)")
+                        subtitle: aboutCol.doctorSummary !== "" ? aboutCol.doctorSummary : I18n.tr("Verify snapper, configs and boot health")
                         SButton {
-                            t: pal
-                            text: I18n.tr("Open")
-                            onClicked: Quickshell.execDetached(["xdg-open", Quickshell.env("HOME") + "/.config/ryoku"])
+                            t: pal; text: I18n.tr("Run Check")
+                            onClicked: { aboutCol.doctorSummary = I18n.tr("Running…"); docProc.running = true; }
                         }
                     }
                 }
@@ -3695,12 +5212,47 @@ Scope {
                     t: pal
                     SRow {
                         t: pal
-                        title: I18n.tr("Install dependencies")
-                        subtitle: "Dependencies for this Ryoku subshell are managed by NixOS."
+                        title: I18n.tr("Custom Gokko repository")
+                        subtitle: "~/gokko-custom"
                         SButton {
-                            t: pal
-                            text: "Managed by NixOS"
-                            enabled: false
+                            t: pal; text: I18n.tr("Open")
+                            onClicked: Quickshell.execDetached(["xdg-open", Quickshell.env("HOME") + "/gokko-custom"])
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Ryoku configuration")
+                        subtitle: "~/.config/ryoku"
+                        Row {
+                            spacing: 6
+                            SButton {
+                                t: pal; text: I18n.tr("Ryoku Hub")
+                                onClicked: Quickshell.execDetached(["ryoku-shell", "hub", "open", "global"])
+                            }
+                            SButton {
+                                t: pal; text: I18n.tr("Open")
+                                onClicked: Quickshell.execDetached(["xdg-open", Quickshell.env("HOME") + "/.config/ryoku"])
+                            }
+                        }
+                    }
+                    SRow {
+                        t: pal
+                        title: I18n.tr("Reset Gokko settings")
+                        subtitle: aboutCol.confirmReset ? I18n.tr("This resets Dock, Menu Bar and Control Center preferences to defaults.") : I18n.tr("Restore default Gokko bar and dock preferences")
+                        Row {
+                            spacing: 6
+                            SButton {
+                                t: pal; visible: !aboutCol.confirmReset; destructive: true; text: I18n.tr("Reset\u2026")
+                                onClicked: aboutCol.confirmReset = true
+                            }
+                            SButton {
+                                t: pal; visible: aboutCol.confirmReset; text: I18n.tr("Cancel")
+                                onClicked: aboutCol.confirmReset = false
+                            }
+                            SButton {
+                                t: pal; visible: aboutCol.confirmReset; filledDestructive: true; text: I18n.tr("Confirm Reset")
+                                onClicked: { aboutCol.confirmReset = false; root.resetSettings(); }
+                            }
                         }
                     }
                 }
@@ -3777,8 +5329,8 @@ Scope {
             Quickshell.execDetached(["ryogami", "wallpaper", "ui"]);
             return;
         }
-        if (["lockscreen", "keyboard", "mouse", "trackpad"].indexOf(pane) >= 0)
-            pane = "general";
+        if (["keyboard", "mouse", "trackpad"].indexOf(pane) >= 0)
+            pane = "input";
         if (bar) {
             darkMode = bar.darkMode;
             appearanceMode = bar.appearanceMode;
@@ -3816,7 +5368,6 @@ Scope {
             bar.tpNatural = true; bar.tpTap = true; bar.tpDwt = true; bar.tpScroll = 0.7;
         }
         if (hub && hub.widgets) { hub.widgets.tempUnit = "C"; hub.widgets.locMode = "auto"; hub.widgets.cityName = ""; hub.widgets.widgetScale = 1.0; }
-        Quickshell.execDetached(["sh", "-c", "rm -f \"$HOME/.config/maclock/settings.json\""]);
         iconSize = 52; magnification = 1.7; magnificationEnabled = true;
         spacing = 6; margin = 6; cornerRadius = 18;
         darkMode = true; appearanceMode = "dark"; glassOpacity = 0.42; glassBlur = 5; glassLiquid = 1.0; dockStyle = root.hub ? "liquid" : "blur"; accent = "#0a84ff"; fontFamily = "Open Runde";
@@ -3885,11 +5436,6 @@ Scope {
                 seededNow = true;
                 if (!Array.isArray(root.pinnedFolders) || root.pinnedFolders.length === 0)
                     root.pinnedFolders = root.defaultFolders.slice();
-            }
-            if (!root.captureSafetyApplied) {
-                root.captureSafetyApplied = true;
-                root.windowCapture = false;
-                root.glassLive = false;
             }
             root.settingsReady = true;
             if (seededNow) saveTimer.restart();
@@ -6297,10 +7843,11 @@ Scope {
                         delegate: Item {
                             id: sgCell
                             required property var modelData
+                            required property int index
                             width: stackPop.cellW; height: stackPop.cellH
                             Rectangle {
                                 anchors.fill: parent; anchors.margins: 3; radius: 10
-                                color: sgMa.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                                color: (sgMa.containsMouse || sgEyeMa.containsMouse) ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
                             }
                             Image {
                                 x: (parent.width - width) / 2; y: 10
@@ -6324,10 +7871,36 @@ Scope {
                             }
                             MouseArea {
                                 id: sgMa; anchors.fill: parent; hoverEnabled: true
-                                onClicked: {
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.MiddleButton) {
+                                        var paths = ui.stackEntries.map(function (e) { return e ? e.path : ""; });
+                                        var idx = sgCell.index;
+                                        ui.stackItem = null;
+                                        if (root.hub && root.hub.quickLook) root.hub.quickLook.openList(paths, idx);
+                                        return;
+                                    }
                                     var p = sgCell.modelData ? sgCell.modelData.path : "";
                                     ui.stackItem = null;
                                     if (p !== "") Quickshell.execDetached(["xdg-open", p]);
+                                }
+                            }
+                            Rectangle {
+                                visible: (sgMa.containsMouse || sgEyeMa.containsMouse) && Boolean(root.hub && root.hub.quickLook)
+                                anchors.top: parent.top; anchors.right: parent.right
+                                anchors.topMargin: 5; anchors.rightMargin: 5
+                                width: 20; height: 20; radius: 10
+                                color: sgEyeMa.containsMouse ? root.accent : Qt.rgba(0.12, 0.12, 0.14, 0.85)
+                                border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
+                                MacGlyph { anchors.centerIn: parent; width: 12; height: 12; kind: "eye"; color: "white" }
+                                MouseArea {
+                                    id: sgEyeMa; anchors.fill: parent; hoverEnabled: true
+                                    onClicked: {
+                                        var paths = ui.stackEntries.map(function (e) { return e ? e.path : ""; });
+                                        var idx = sgCell.index;
+                                        ui.stackItem = null;
+                                        if (root.hub && root.hub.quickLook) root.hub.quickLook.openList(paths, idx);
+                                    }
                                 }
                             }
                         }
@@ -6345,10 +7918,11 @@ Scope {
                         delegate: Item {
                             id: slRow
                             required property var modelData
+                            required property int index
                             width: stackList.width; height: 34
                             Rectangle {
                                 anchors.fill: parent; radius: 7
-                                color: slMa.containsMouse ? root.accent : "transparent"
+                                color: (slMa.containsMouse || slEyeMa.containsMouse) ? root.accent : "transparent"
                             }
                             Image {
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
@@ -6360,7 +7934,7 @@ Scope {
                             }
                             Text {
                                 x: 34; anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 44
+                                width: parent.width - (slEyeBtn.visible ? 68 : 44)
                                 elide: Text.ElideMiddle
                                 text: slRow.modelData ? slRow.modelData.name : ""
                                 color: "white"
@@ -6369,10 +7943,35 @@ Scope {
                             }
                             MouseArea {
                                 id: slMa; anchors.fill: parent; hoverEnabled: true
-                                onClicked: {
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.MiddleButton) {
+                                        var paths = ui.stackEntries.map(function (e) { return e ? e.path : ""; });
+                                        var idx = slRow.index;
+                                        ui.stackItem = null;
+                                        if (root.hub && root.hub.quickLook) root.hub.quickLook.openList(paths, idx);
+                                        return;
+                                    }
                                     var p = slRow.modelData ? slRow.modelData.path : "";
                                     ui.stackItem = null;
                                     if (p !== "") Quickshell.execDetached(["xdg-open", p]);
+                                }
+                            }
+                            Rectangle {
+                                id: slEyeBtn
+                                visible: (slMa.containsMouse || slEyeMa.containsMouse) && Boolean(root.hub && root.hub.quickLook)
+                                anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                                width: 22; height: 22; radius: 6
+                                color: slEyeMa.containsMouse ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0, 0, 0, 0.28)
+                                MacGlyph { anchors.centerIn: parent; width: 13; height: 13; kind: "eye"; color: "white" }
+                                MouseArea {
+                                    id: slEyeMa; anchors.fill: parent; hoverEnabled: true
+                                    onClicked: {
+                                        var paths = ui.stackEntries.map(function (e) { return e ? e.path : ""; });
+                                        var idx = slRow.index;
+                                        ui.stackItem = null;
+                                        if (root.hub && root.hub.quickLook) root.hub.quickLook.openList(paths, idx);
+                                    }
                                 }
                             }
                         }

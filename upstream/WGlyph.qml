@@ -292,6 +292,12 @@ Canvas {
             ctx.beginPath(); ctx.arc(9, 14.3, 1.7, 0.25, PI - 0.25); ctx.stroke();
         } else if (k === "close") {
             line(5, 5, 13, 13); line(13, 5, 5, 13);
+        } else if (k === "airdrop") {
+            var agap = PI * 0.28;
+            ctx.beginPath(); ctx.arc(9, 9.6, 6.8, PI * 0.5 + agap, PI * 2.5 - agap, false); ctx.stroke();
+            ctx.beginPath(); ctx.arc(9, 9.6, 4.4, PI * 0.5 + agap * 1.05, PI * 2.5 - agap * 1.05, false); ctx.stroke();
+            ctx.beginPath(); ctx.arc(9, 9.6, 2.1, PI * 0.5 + agap * 1.15, PI * 2.5 - agap * 1.15, false); ctx.stroke();
+            circ(9, 9.6, 1.0); ctx.fill();
         } else if (k === "gear") {
             circ(9, 9, 2.6); ctx.stroke();
             for (i2 = 0; i2 < 8; i2++) {

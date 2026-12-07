@@ -154,6 +154,14 @@ Canvas {
             ctx.beginPath(); ctx.arc(9, 9.6, 4.4, PI * 0.5 + gap * 1.05, PI * 2.5 - gap * 1.05, false); ctx.stroke();
             ctx.beginPath(); ctx.arc(9, 9.6, 2.1, PI * 0.5 + gap * 1.15, PI * 2.5 - gap * 1.15, false); ctx.stroke();
             circ(9, 9.6, 1.0); ctx.fill();
+        } else if (k === "eye") {
+            ctx.beginPath();
+            ctx.moveTo(2.0, 9.0);
+            ctx.bezierCurveTo(4.6, 4.3, 13.4, 4.3, 16.0, 9.0);
+            ctx.bezierCurveTo(13.4, 13.7, 4.6, 13.7, 2.0, 9.0);
+            ctx.stroke();
+            circ(9.0, 9.0, 2.4); ctx.stroke();
+            circ(9.0, 9.0, 0.9); ctx.fill();
         } else if (k === "gear") {
             circ(9, 9, 2.6); ctx.stroke();
             for (i2 = 0; i2 < 8; i2++) {

@@ -96,6 +96,7 @@ Scope {
         property var widgets: macWidgets
         property var clock: clockApp
         property var about: aboutApp
+        property var quickLook: null
         function openSettings(pane) { macDock.openPrefs(pane); }
 
         // set by MacBar / MacDock (Binding elements) when their glass needs live data
@@ -320,6 +321,7 @@ Scope {
     MacParts.MacWidgets { id: macWidgets; hub: sharedHub }
     MacParts.ClockApp { id: clockApp; hub: sharedHub }
     MacParts.AboutApp { id: aboutApp; hub: sharedHub }
+    MacParts.QuickLook { id: quickLook; hub: sharedHub; bar: macBar; macWm: macWm }
 
     Component.onCompleted: {
         Ryoku.BarProducts.gokkoWidgets = macWidgets;
@@ -327,6 +329,7 @@ Scope {
         sharedHub.bar = macBar;
         sharedHub.dock = macDock;
         sharedHub.widgets = macWidgets;
+        sharedHub.quickLook = quickLook;
         if (Quickshell.env("RYOKU_MACSHELL_PROBE"))
             console.log("MACSHELL_ROOT_READY " + Quickshell.env("RYOKU_MACSHELL_PROBE")
                 + " bar=" + !!macBar + " dock=" + !!macDock + " widgets=" + !!macWidgets
@@ -385,5 +388,14 @@ Scope {
     IpcHandler {
         target: "macshell-glass"
         function captures(on: bool): void { macDock.windowCapture = on; }
+    }
+    // qs ipc -c shell call macshell-quicklook open /path/to/file
+    IpcHandler {
+        target: "macshell-quicklook"
+        function open(path: string): void { quickLook.open(path); }
+        function toggle(path: string): void { quickLook.toggle(path); }
+        function openList(pathsJson: string, index: int): void { quickLook.openListJson(pathsJson, index); }
+        function close(): void { quickLook.close(); }
+        function isOpen(): bool { return quickLook.shown; }
     }
 }
