@@ -284,6 +284,23 @@ Scope {
     property bool barSolidBlack: false        // pure #000000 macOS notched-style menu bar without glass wash or bottom divider
     property bool trayMonochrome: false       // render system tray icons as crisp monochrome template icons
     property bool trayCollapsed: false        // hide secondary tray icons behind the collapse toggle
+    property var trayHidden: []               // lowercase substrings of tray item ids/titles/icons to hide (e.g. ["spotifast"])
+    function trayItemVisible(item) {
+        if (!item) return false;
+        if (!trayHidden || !trayHidden.length) return true;
+        var hay = (String(item.id || "") + " " + String(item.title || "") + " " + String(item.iconName || "") + " " + String(item.service || "")).toLowerCase();
+        for (var i = 0; i < trayHidden.length; i++) {
+            var pat = String(trayHidden[i] || "").trim().toLowerCase();
+            if (pat !== "" && hay.indexOf(pat) >= 0) return false;
+        }
+        return true;
+    }
+    function isSymbolicTray(item) {
+        if (!item) return false;
+        var n = String(item.iconName || "").toLowerCase();
+        var p = String(item.iconPath || "").toLowerCase();
+        return n.indexOf("symbolic") >= 0 || p.indexOf("symbolic") >= 0;
+    }
     property real barBgOpacity: 0.10          // fill of the separate "macbarbg" layer (0 = layer hidden). Must stay above the layerrule's ignore_alpha (0.05) for Hyprland to blur it
     property bool glassRealtime: false        // live-capture every window all the time; off by default now that popovers refract a screen snapshot       // keep every window capture live all the time (no wallpaper-first delay when a popover opens)
     // Animated wallpaper inside the Liquid Glass (bar, Dock, widgets, Settings): OFF by default. Off = no video decoder exists at all and the
@@ -337,7 +354,7 @@ Scope {
     property var devProjects: []
 
     readonly property var settingKeys: ["barEnabled", "darkMode", "appearanceMode", "accent", "fontFamily", "barHeight", "glassOpacity",
-        "barStyle", "barGlass", "barSolidBlack", "trayMonochrome", "trayCollapsed", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
+        "barStyle", "barGlass", "barSolidBlack", "trayMonochrome", "trayCollapsed", "trayHidden", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
         "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotSave", "screenshotClipboard", "screenshotNotify", "ccControls", "ccPos", "ccSizes", "ccMigRec", "ccMigPods", "ccMigAirdrop", "airdropEnabled", "airdropTrusted", "podsCacheLeft", "podsCacheRight", "podsCacheCase", "podsCacheAt", "podsAutoPopup", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
@@ -8095,7 +8112,10 @@ Scope {
                             delegate: Item {
                                 id: tray
                                 required property var modelData
-                                width: 25; height: 28
+                                readonly property bool shown: root.trayItemVisible(modelData)
+                                readonly property bool isSym: root.isSymbolicTray(modelData)
+                                visible: shown
+                                width: shown ? 25 : 0; height: 28
 
                                 function iconSource(item) {
                                     if (item.iconPath)
@@ -8126,9 +8146,9 @@ Scope {
                                     source: trayImg
                                     visible: root.trayMonochrome && trayImg.status === Image.Ready
                                     saturation: -1.0
-                                    brightness: bpal.dark ? 0.24 : -0.22
-                                    contrast: 0.18
-                                    colorization: bpal.dark ? 0.55 : 0.0
+                                    brightness: tray.isSym ? (bpal.dark ? 1.0 : -1.0) : (bpal.dark ? 0.22 : -0.22)
+                                    contrast: tray.isSym ? 0.0 : 0.16
+                                    colorization: tray.isSym ? 1.0 : (bpal.dark ? 0.40 : 0.0)
                                     colorizationColor: bpal.fg
                                 }
                                 MouseArea {
