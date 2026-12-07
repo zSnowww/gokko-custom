@@ -6969,32 +6969,26 @@ Scope {
                                 Timer { id: nearHold; interval: 2500; onTriggered: gw.near = gw.nearNow }
                                 Loader {
                                     anchors.fill: parent
-                                    active: gw.near && !gw.released
+                                    // Unload ScreencopyView completely while Dock is tucked away so Hyprland stays idle with zero screencopy handles.
+                                    active: !ui.tucked && gw.near && !gw.released
                                     sourceComponent: ScreencopyView {
                                         id: sc
                                         captureSource: gw.tl
-                                        // Real-time glass ON: a window that reaches the Dock STREAMS (live: every frame the compositor renders), windows
-                                        // elsewhere refresh at 5 Hz so they are fresh the moment they slide under the Dock. Opening / closing windows no
-                                        // longer freeze the glass: only the closing window's own capture stops.
-                                        // Real-time glass OFF: the old behaviour (15 fps polling, paused while windows open / close).
                                         readonly property bool canRun: root.glassRT
                                             ? !(root.hub && root.hub.captureQuiet) && !(root.bar && root.bar.gaming) && !gw.gone && !gw.closing
                                             : !root.glassHold
                                         live: root.glassRT && canRun && gw.overlap && !ui.tucked
-                                        // tucked: keep the last frame warm at 1 Hz; on reveal grab a fresh frame at once
-                                        readonly property bool tucked: ui.tucked
-                                        onTuckedChanged: if (!tucked && sc.canRun && sc.captureSource !== null && !sc.live && typeof sc.captureFrame === "function") sc.captureFrame()
                                         Component.onCompleted: if (sc.captureSource !== null && sc.canRun) firstShot.restart()
                                         Timer {
-                                            interval: ui.tucked ? 1000 : (root.glassRT ? (gw.overlap ? 33 : 200) : 66)
+                                            interval: root.glassRT ? (gw.overlap ? 33 : 250) : 200
                                             repeat: true
-                                            running: sc.canRun && !sc.live && sc.captureSource !== null
+                                            running: !ui.tucked && sc.canRun && !sc.live && sc.captureSource !== null
                                             onTriggered: if (typeof sc.captureFrame === "function") sc.captureFrame()
                                         }
                                         onCaptureSourceChanged: { if (captureSource !== null && sc.canRun) firstShot.restart(); }
                                         Timer {
                                             id: firstShot
-                                            interval: 60
+                                            interval: 25
                                             onTriggered: { if (sc.captureSource !== null && !sc.live && sc.canRun && typeof sc.captureFrame === "function") sc.captureFrame(); }
                                         }
                                     }

@@ -7523,7 +7523,12 @@ Scope {
                                 ScreencopyView {
                                     id: sv
                                     anchors.fill: parent
-                                    captureSource: gw.tl
+                                    // Only hold compositor screencopy handles while glass is actually visible (or Real-time glass is explicitly enabled).
+                                    // Prevents constant wlr-screencopy polling from blocking Hyprland idle/direct-scanout and burning 20–35% CPU.
+                                    readonly property bool glassNeeded: root.glassRealtime || (bd.hostShown && (
+                                        (root.barGlass && !root.barSolidBlack && root.barEnabled)
+                                        || ui.anyVisible || levelOsd.visible || spotWin.openish || swWin.visible || wpWin.visible))
+                                    captureSource: (!gw.gone && glassNeeded) ? gw.tl : null
                                     // While a screen recording / screen share runs the window captures sit out (root.captureQuiet). `hush` follows it
                                     // with a random 0.6 s spread, so dozens of captures never start or stop in the same instant (that burst, with a
                                     // recorder pulling frames at the same time, is what the compositor choked on).
@@ -7534,32 +7539,21 @@ Scope {
                                         function onCaptureQuietChanged() { hushT.interval = 20 + Math.random() * 600; hushT.restart(); }
                                     }
                                     Timer { id: hushT; onTriggered: sv.hush = root.captureQuiet }
-                                    // REAL-TIME: with glassRealtime every capture stays live all the time, so a popover opens on
-                                    // frames that are already current and nothing is torn down / restarted when it opens (the restart
-                                    // is what used to show the bare wallpaper first). Backdrops that live in a window which is
-                                    // hidden right now (Spotlight, switcher, ...) are only kept warm with slow single captures.
-                                    // While recording only the windows behind visible glass stay live (so the glass is real-time exactly where you see it,
-                                    // e.g. a video behind the Control Center), every other window sits out.
-                                    live: !gw.gone && !root.captureHeld && bd.hostShown && (!sv.hush || gw.onGlass) && (root.glassRealtime || ui.anyVisible || levelOsd.visible || spotWin.openish || swWin.visible || wpWin.visible)
+                                    live: !gw.gone && !root.captureHeld && sv.glassNeeded && (!sv.hush || gw.onGlass)
                                     onCaptureSourceChanged: {
-                                        // a brand-new capture grabs its first frame immediately instead of waiting for the timer
-                                        // (a short delay: asking before the capture context exists only logged "no recording context is ready")
                                         sv.misses = 0;
                                         if (captureSource !== null && !live && !sv.hush && !root.captureHeld) firstShot.restart();
                                     }
                                     Timer {
                                         id: firstShot
-                                        interval: 90
+                                        interval: 40
                                         onTriggered: { if (sv.captureSource !== null && !sv.live && typeof sv.captureFrame === "function") sv.captureFrame(); }
                                     }
-                                    // single captures: hidden backdrops stay warm once a second (their window goes live the moment it opens);
-                                    // while recording only a backdrop that is actually on screen refreshes, slowly
+                                    // Fallback single captures only while glass is actively visible and not live-streaming.
                                     Timer {
-                                        interval: sv.misses >= 4 ? 8000
-                                                  : sv.hush ? 1500
-                                                  : bd.hostShown ? 250 : 1000
+                                        interval: sv.misses >= 4 ? 8000 : (sv.hush ? 1500 : 400)
                                         repeat: true
-                                        running: !root.captureHeld && !sv.live && sv.captureSource !== null
+                                        running: sv.glassNeeded && !root.captureHeld && !sv.live && sv.captureSource !== null
                                                  && (!sv.hush || (bd.hostShown && (ui.anyVisible || spotWin.openish || swWin.visible || wpWin.visible)))
                                         onTriggered: {
                                             sv.misses = sv.hasContent ? 0 : sv.misses + 1;
