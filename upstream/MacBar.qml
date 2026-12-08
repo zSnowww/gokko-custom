@@ -2122,7 +2122,15 @@ Scope {
         if (activeAppId === "org.quickshell") return (activeTl.title === "Clock" || activeTl.title === "App Store") ? I18n.tr(activeTl.title)
                                                      : (activeTl.title === "macshell Settings" ? I18n.tr("System Settings") : "MacShell");
         var e = lookup(activeAppId);
-        return e ? e.name : activeAppId;
+        if (e) return e.name;
+        var low = activeAppId.toLowerCase();
+        if (low.indexOf("whatsapp") >= 0) return "WhatsApp";
+        var pwa = activeAppId.match(/^(?:chrome|chromium|brave|vivaldi|edge)-([a-z0-9.-]+?)__/i);
+        if (pwa && pwa[1]) {
+            var host = pwa[1].replace(/^(?:web|app|www)\./i, "").split(".")[0];
+            if (host.length > 0) return host.charAt(0).toUpperCase() + host.slice(1);
+        }
+        return activeAppId;
     }
     // Hyprland's view of the focused window (floating / fullscreen / pinned / pid ...), refreshed when a menu opens
     // Preserve Hyprland's extra metadata; other WMs use Ryoku's opaque window IDs.
@@ -7794,7 +7802,6 @@ Scope {
                     color: "transparent"      // Tahoe: the bar is fully clear, no fill and no border on any side
                     MouseArea { anchors.fill: parent; onClicked: ui.pop = "" }
 
-                    // ── left: Apple menu + app menus ──
                     Row {
                         id: leftRow
                         x: 12
@@ -7802,6 +7809,9 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         transformOrigin: Item.Left
                         scale: root.barWidgetScale
+                        readonly property real maxLogicalWidth: wsRow.visible
+                            ? Math.max(120, (wsRow.x - x - 14) / Math.max(0.5, root.barWidgetScale))
+                            : Math.max(200, (ui.width * 0.62) / Math.max(0.5, root.barWidgetScale))
                         Repeater {
                             model: root.menuTitles.filter(function (item) {
                                 return item.id === "apple" ? root.barWidgetEnabled("appleMenu") : root.barWidgetEnabled("appMenus");
@@ -7813,6 +7823,7 @@ Scope {
                                 readonly property bool activeApp: modelData.id === "app"
                                 width: modelData.id === "apple" ? 28 : tl.implicitWidth + 18
                                 height: 28
+                                visible: modelData.id === "apple" || modelData.id === "app" || (x + width <= leftRow.maxLogicalWidth)
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: parent.width - 2
