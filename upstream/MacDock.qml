@@ -1347,7 +1347,7 @@ Scope {
                                 color: navBtn.ok ? pal.text : pal.text3
                                 opacity: navBtn.ok ? 1 : 0.5
                                 scale: (navBtn.ok && navMa.pressed) ? 0.86 : 1
-                                Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutBack; easing.overshoot: 3.2 } }
+                                Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutCubic } }
                             }
                             MouseArea {
                                 id: navMa
@@ -7187,7 +7187,7 @@ Scope {
                         ? Qt.rgba(1, 1, 1, 0.55)
                         : Qt.rgba(0, 0.48, 1.0, 0.72)
                     Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+                    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
                     Row {
                         id: adPillRow
@@ -7580,7 +7580,7 @@ Scope {
                                     opacity: dotOn ? 1 : 0
                                     scale: dotOn ? 1 : 0.3
                                     Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+                                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                                     width: 4; height: 4; radius: 2
                                     color: root.dockDark ? Qt.rgba(1, 1, 1, 0.82) : Qt.rgba(0, 0, 0, 0.58)
                                     anchors.horizontalCenter: parent.horizontalCenter

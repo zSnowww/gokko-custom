@@ -1193,7 +1193,7 @@ Scope {
                             readonly property bool isOn: root.spMode === modelData.id
                             width: 48; height: 48
                             scale: mbMa.pressed ? 0.88 : 1
-                            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 2.5 } }
+                            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             SpotGlass { anchors.fill: parent; cornerR: 24; shadowAmt: 0.14 }
                             Rectangle {
                                 anchors.fill: parent; radius: 24

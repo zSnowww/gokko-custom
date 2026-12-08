@@ -1462,7 +1462,7 @@ Scope {
         readonly property color fg2: whole ? Qt.rgba(0.07, 0.07, 0.09, 0.55) : t.fg2
         signal clicked()
         scale: (clickable && tma.pressed) ? 0.97 : 1
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         GGlass { anchors.fill: parent; gx: tile.gx; cornerR: tile.radius; thickness: 22; shadowAmt: 0; flatInner: 1 }
         Rectangle {     // enabled (small tiles only): the whole tile background is solid white
             anchors.fill: parent
@@ -1496,7 +1496,7 @@ Scope {
         readonly property color fg: whole ? Qt.rgba(0.07, 0.07, 0.09, 1) : t.fg
         readonly property color fg2: whole ? Qt.rgba(0.07, 0.07, 0.09, 0.55) : t.fg2
         scale: tile.pressed ? 0.97 : 1
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         CCTile {
             id: tile
             anchors.fill: parent
@@ -1566,7 +1566,7 @@ Scope {
                 kind: "chevR"
                 color: btn.fg2
                 scale: arrowMa.containsMouse ? 1.18 : 1
-                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             }
             MouseArea {
                 id: arrowMa
@@ -1647,7 +1647,7 @@ Scope {
         readonly property bool circleBtn: plain && parent && parent.width <= 110
         width: circleBtn ? 21 : d; height: width
         scale: (bounce && bma.pressed) ? 0.88 : 1
-        Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutBack; easing.overshoot: 3.2 } }
+        Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutCubic } }
         GGlass { visible: !b.plain && b.glass; anchors.fill: parent; gx: b.gx; cornerR: b.d / 2; thickness: 14; strengthMul: 0.6; shadowAmt: 0; flatInner: 1 }
         MacParts.CornerBorder { visible: !b.plain && b.glass && !b.matchMenuBorder; z: 2; anchors.fill: parent; cornerR: b.d / 2; dark: b.gx.dark; tint: b.gx.borderTint; amount: b.gx.borderAmount; lineW: 0.8 }
         MacParts.MenuBorder { visible: !b.plain && b.glass && b.matchMenuBorder; z: 2; anchors.fill: parent; cornerR: b.d / 2; dark: root.panelDarkMode; tint: root.menuBorderColor; amount: 0.5 }
@@ -1699,9 +1699,9 @@ Scope {
         readonly property bool hovering: sma.containsMouse || sma.pressed || tileHover
         // knob animation state: hover pops a rounded square in, holding it springs it bigger and turns it to glass
         property real hoverT: hovering ? 1 : 0
-        Behavior on hoverT { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
+        Behavior on hoverT { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         property real pressT: sma.pressed ? 1 : 0
-        Behavior on pressT { NumberAnimation { duration: sma.pressed ? 420 : 300; easing.type: Easing.OutBack; easing.overshoot: 3.0 } }
+        Behavior on pressT { NumberAnimation { duration: sma.pressed ? 420 : 300; easing.type: Easing.OutCubic } }
         readonly property real trackX: 28
         readonly property real trackW: Math.max(1, s.width - 28 - 26)
         // jiggle: the knob stretches, leans and wobbles when the value moves; how hard depends on how fast it moves.
@@ -8454,9 +8454,8 @@ Scope {
                     Behavior on openT {
                         NumberAnimation {
                             duration: volPop.opening ? 520 : 220
-                            easing.type: volPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                            easing.type: volPop.opening ? Easing.OutCubic : Easing.InOutCubic
+}
                     }
                     readonly property real t: Math.max(0, Math.min(1, openT))
                     readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
@@ -8724,7 +8723,7 @@ Scope {
                     scale: shown ? 1 : 0.94
                     transformOrigin: Item.TopRight
                     Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+                    Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
                     LGlass {
                         anchors.fill: parent
@@ -9130,9 +9129,8 @@ Scope {
                         enabled: !notifPop.merging
                         NumberAnimation {
                             duration: notifPop.opening ? 520 : 220
-                            easing.type: notifPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                            easing.type: notifPop.opening ? Easing.OutCubic : Easing.InOutCubic
+}
                     }
                     readonly property real t: Math.max(0, Math.min(1, openT))
                     readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
@@ -9626,9 +9624,8 @@ Scope {
                     Behavior on openT {
                         NumberAnimation {
                             duration: batPop.opening ? 520 : 220
-                            easing.type: batPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                            easing.type: batPop.opening ? Easing.OutCubic : Easing.InOutCubic
+}
                     }
                     readonly property real t: Math.max(0, Math.min(1, openT))
                     readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
@@ -10243,9 +10240,8 @@ Scope {
                     Behavior on openT {
                         NumberAnimation {
                             duration: wifiPop.opening ? 520 : 220
-                            easing.type: wifiPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                            easing.type: wifiPop.opening ? Easing.OutCubic : Easing.InOutCubic
+}
                     }
                     // clamped copy for things that must not overshoot
                     readonly property real t: Math.max(0, Math.min(1, openT))
@@ -10622,9 +10618,8 @@ Scope {
                     Behavior on openT {
                         NumberAnimation {
                             duration: btPop.opening ? 520 : 220
-                            easing.type: btPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                            easing.type: btPop.opening ? Easing.OutCubic : Easing.InOutCubic
+}
                     }
                     readonly property real t: Math.max(0, Math.min(1, openT))
                     readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
@@ -10811,9 +10806,8 @@ Scope {
                     Behavior on openT {
                         NumberAnimation {
                             duration: cc.opening ? 520 : 150
-                            easing.type: cc.opening ? Easing.OutBack : Easing.OutCubic
-                            easing.overshoot: 1.5
-                        }
+                            easing.type: cc.opening ? Easing.OutCubic : Easing.OutCubic
+}
                     }
                     opacity: Math.max(0, Math.min(1, openT * 2.2))
                     visible: opacity > 0
@@ -11356,7 +11350,7 @@ Scope {
                                             kind: pbtn.modelData === "play" ? (np.pl && np.pl.isPlaying ? "pause" : "play") : pbtn.modelData
                                             color: ccPal.fg
                                             scale: pma.pressed ? 0.88 : 1
-                                            Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutBack; easing.overshoot: 3.2 } }
+                                            Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutCubic } }
                                         }
                                         MouseArea {
                                             id: pma
@@ -12489,7 +12483,7 @@ Scope {
                                 radius: 16
                                 color: ccPal.btnOff
                                 scale: bigArtMa.pressed ? 0.97 : 1
-                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                                 Glyph { visible: bigArtImg.status !== Image.Ready; anchors.centerIn: parent; width: 64; height: 64; kind: "note"; color: ccPal.fg2 }
                                 Item {
                                     id: bigArtMask
@@ -12631,7 +12625,7 @@ Scope {
                                             kind: mbtn.modelData === "play" ? (ccMediaPage.pl && ccMediaPage.pl.isPlaying ? "pause" : "play") : mbtn.modelData
                                             color: ccPal.fg
                                             scale: mbma.pressed ? 0.88 : 1
-                                            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
+                                            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                                         }
                                         MouseArea {
                                             id: mbma
@@ -13037,7 +13031,7 @@ Scope {
                                     SequentialAnimation {
                                         id: tileIn
                                         PauseAnimation { duration: ct.slot ? Math.min(220, ct.slot.row * 55 + ct.slot.col * 18) : 0 }
-                                        NumberAnimation { target: ct; property: "ap"; from: 0; to: 1; duration: 460; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
+                                        NumberAnimation { target: ct; property: "ap"; from: 0; to: 1; duration: 460; easing.type: Easing.OutCubic }
                                     }
                                     transform: Translate { y: (1 - ct.ap) * 16 }
                                     opacity: Math.max(0, Math.min(1, ct.ap * 1.6))
@@ -13241,7 +13235,7 @@ Scope {
                             SequentialAnimation {
                                 id: editIn
                                 PauseAnimation { duration: Math.min(220, root.ccPlan.rows * 55 + 40) }
-                                NumberAnimation { target: ccEditRow; property: "ap"; from: 0; to: 1; duration: 460; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
+                                NumberAnimation { target: ccEditRow; property: "ap"; from: 0; to: 1; duration: 460; easing.type: Easing.OutCubic }
                             }
                             transform: Translate { y: (1 - ccEditRow.ap) * 16 }
                             opacity: Math.max(0, Math.min(1, ccEditRow.ap * 1.6))

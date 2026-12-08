@@ -36,7 +36,7 @@ Item {
         NumberAnimation { target: b; property: "pulse"; to: 0; duration: 300; easing.type: Easing.OutCubic }
     }
     scale: ma.pressed ? 0.86 : 1.0
-    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     opacity: b.wd.hasPlayer && b.enabledBtn ? (ma.pressed ? 0.6 : 1) : 0.4
     Rectangle {
         anchors.centerIn: parent
