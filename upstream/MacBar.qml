@@ -12551,7 +12551,7 @@ Scope {
                                         return a !== "" && al !== "" ? a + " · " + al : (a || al);
                                     }
                                     color: ccPal.dark ? "#d4d4dc" : ccPal.fg2
-                                    font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 12.5
+                                    font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 12
                                 }
                             }
 
@@ -12600,13 +12600,13 @@ Scope {
                                     y: 18
                                     text: ccMediaPage.hasLen ? ccMediaPage.fmt(ccMediaPage.frac * ccMediaPage.pl.length) : "-:--"
                                     color: ccPal.dark ? "#c8c8d0" : ccPal.fg2
-                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10.5; font.weight: Font.Medium
+                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
                                 }
                                 Text {
                                     y: 18; anchors.right: parent.right
                                     text: ccMediaPage.hasLen ? "-" + ccMediaPage.fmt(Math.max(0, ccMediaPage.pl.length * (1 - ccMediaPage.frac))) : "--:--"
                                     color: ccPal.dark ? "#c8c8d0" : ccPal.fg2
-                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10.5; font.weight: Font.Medium
+                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
                                 }
                             }
 
