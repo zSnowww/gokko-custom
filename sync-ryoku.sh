@@ -9,8 +9,10 @@ DATA_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/ryoku"
 STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku/store"
 BARSTYLE_DATA="$DATA_ROOT/barstyles/gokko"
 LAUNCHER_DATA="$DATA_ROOT/launchers/gokko"
+SIDEBAR_DATA="$DATA_ROOT/sidebars/gokko"
 BARSTYLE_RECEIPT="$STATE_ROOT/barstyles/gokko.json"
 LAUNCHER_RECEIPT="$STATE_ROOT/launchers/gokko.json"
+SIDEBAR_RECEIPT="$STATE_ROOT/sidebars/gokko.json"
 VIEW_TAG="zsnow-gokko-custom"
 VIEW_HASH="$(printf '%s' "$VIEW_TAG" | sha256sum | cut -d' ' -f1)"
 VIEW_DIR="$STATE_ROOT/barstyle-views/gokko/$VIEW_HASH"
@@ -19,6 +21,10 @@ LAUNCHER_TAG="zsnow-gokko-custom-launcher"
 LAUNCHER_HASH="$(printf '%s' "$LAUNCHER_TAG" | sha256sum | cut -d' ' -f1)"
 LAUNCHER_DIR="$STATE_ROOT/launcher-views/gokko/$LAUNCHER_HASH"
 LAUNCHER_INDEX="$STATE_ROOT/launchers.json"
+SIDEBAR_TAG="zsnow-gokko-custom-sidebar"
+SIDEBAR_HASH="$(printf '%s' "$SIDEBAR_TAG" | sha256sum | cut -d' ' -f1)"
+SIDEBAR_DIR="$STATE_ROOT/sidebar-views/gokko/$SIDEBAR_HASH"
+SIDEBAR_INDEX="$STATE_ROOT/sidebars.json"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 DO_RELOAD=1
 DO_LINT=0
@@ -42,7 +48,7 @@ if [[ "$DO_LINT" -eq 1 ]] && command -v qmllint >/dev/null 2>&1; then
     echo "Running qmllint..."
     qmllint "$ROOT/upstream/MacDock.qml" "$ROOT/upstream/ResizeKnob.qml" "$ROOT/Scene.qml" "$ROOT/upstream/MacGlyph.qml" "$ROOT/upstream/SpotEmojiPanel.qml" "$ROOT/upstream/SpotAppsPanel.qml" "$ROOT/upstream/QuickLook.qml" "$ROOT/lockscreen/macos-tahoe/Main.qml"
     # Filter the known upstream IpcHandler `void` signature warning in MacBar/GokkoSpotlight
-    for f in "$ROOT/upstream/MacBar.qml" "$ROOT/upstream/GokkoSpotlight.qml" "$ROOT/LauncherMain.qml"; do
+    for f in "$ROOT/upstream/MacBar.qml" "$ROOT/upstream/GokkoSpotlight.qml" "$ROOT/LauncherMain.qml" "$ROOT/sidebar/MacPalette.qml" "$ROOT/sidebar/MacSlider.qml" "$ROOT/sidebar/MacHoldButton.qml" "$ROOT/sidebar/MacHero.qml" "$ROOT/sidebar/Sidebar.qml"; do
         if qmllint "$f" 2>&1 \
             | grep -Ev "Unexpected token \`void'|Expected token \`,'|Unexpected token \`:'|Expected token \`;'" \
             | grep -Eiq 'error|syntax|expected|duplicate|not a type|unable'; then
@@ -65,7 +71,7 @@ fi
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/macbar/"*.qsb "${XDG_CONFIG_HOME:-$HOME/.config}/macdock/"*.qsb
 
 if command -v ryostore >/dev/null 2>&1; then
-    mkdir -p "$BARSTYLE_DATA" "$LAUNCHER_DATA" "$(dirname "$BARSTYLE_RECEIPT")" "$(dirname "$LAUNCHER_RECEIPT")"
+    mkdir -p "$BARSTYLE_DATA" "$LAUNCHER_DATA" "$SIDEBAR_DATA" "$(dirname "$BARSTYLE_RECEIPT")" "$(dirname "$LAUNCHER_RECEIPT")" "$(dirname "$SIDEBAR_RECEIPT")"
     rsync -a --delete --exclude='*.qmlc' \
         "$ROOT/LICENSE" \
         "$ROOT/NOTICE.md" \
@@ -86,7 +92,13 @@ if command -v ryostore >/dev/null 2>&1; then
         "$LAUNCHER_DATA/"
     cp "$ROOT/LauncherMain.qml" "$LAUNCHER_DATA/Main.qml"
 
-    python3 - "$VERSION" "$BARSTYLE_DATA" "$BARSTYLE_RECEIPT" "$LAUNCHER_DATA" "$LAUNCHER_RECEIPT" << 'PY'
+    if [[ -d "$ROOT/sidebar" ]]; then
+        rsync -a --delete --exclude='*.qmlc' \
+            "$ROOT/sidebar/" \
+            "$SIDEBAR_DATA/"
+    fi
+
+    python3 - "$VERSION" "$BARSTYLE_DATA" "$BARSTYLE_RECEIPT" "$LAUNCHER_DATA" "$LAUNCHER_RECEIPT" "$SIDEBAR_DATA" "$SIDEBAR_RECEIPT" << 'PY'
 import hashlib
 import json
 import os
@@ -94,7 +106,7 @@ import stat
 import sys
 import tempfile
 
-version, bar_data, bar_receipt, launcher_data, launcher_receipt = sys.argv[1:]
+version, bar_data, bar_receipt, launcher_data, launcher_receipt, sidebar_data, sidebar_receipt = sys.argv[1:]
 
 def write_receipt(dest_dir, receipt_path, category, ver, dest_rel):
     files = []
@@ -134,11 +146,14 @@ def write_receipt(dest_dir, receipt_path, category, ver, dest_rel):
 
 write_receipt(bar_data, bar_receipt, "barstyles", version, "ryoku/barstyles/gokko")
 write_receipt(launcher_data, launcher_receipt, "launchers", version, "ryoku/launchers/gokko")
+if os.path.isdir(sidebar_data):
+    write_receipt(sidebar_data, sidebar_receipt, "sidebars", version, "ryoku/sidebars/gokko")
 PY
 
     ryostore catalog --category barstyles >/dev/null
     ryostore catalog --category launchers >/dev/null
-    echo "Installed custom Gokko ($VERSION) via ryostore receipts ($BARSTYLE_DATA + $LAUNCHER_DATA)"
+    ryostore catalog --category sidebars >/dev/null
+    echo "Installed custom Gokko ($VERSION) via ryostore receipts ($BARSTYLE_DATA + $LAUNCHER_DATA + $SIDEBAR_DATA)"
 else
     mkdir -p "$VIEW_DIR" "$LAUNCHER_DIR"
     rsync -a --delete --exclude='*.qmlc' \
