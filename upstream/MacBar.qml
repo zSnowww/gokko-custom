@@ -616,7 +616,7 @@ Scope {
     property real btk: barTextDark ? 0 : 1
     Behavior on btk { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
     function mixb(l, d) { return Qt.rgba(l.r + (d.r - l.r) * btk, l.g + (d.g - l.g) * btk, l.b + (d.b - l.b) * btk, l.a + (d.a - l.a) * btk); }
-    readonly property bool panelTextDark: darkMode ? (bgTone === 1) : (bgTone !== -1)
+    readonly property bool panelTextDark: darkMode ? false : (bgTone !== -1)
     property real ptk: panelTextDark ? 0 : 1
     Behavior on ptk { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
     function mixp(l, d) { return Qt.rgba(l.r + (d.r - l.r) * ptk, l.g + (d.g - l.g) * ptk, l.b + (d.b - l.b) * ptk, l.a + (d.a - l.a) * ptk); }
@@ -1432,6 +1432,14 @@ Scope {
                     property real ringW: gg.gx.ringW
                 }
             }
+        }
+        Rectangle {
+            visible: gg.gx.dark && gg.gx.liquid
+            anchors.fill: parent
+            radius: gg.cornerR
+            color: Qt.rgba(0.08, 0.08, 0.10, 0.74)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.10)
         }
     }
 
@@ -12429,14 +12437,6 @@ Scope {
                             onTriggered: { try { ccMediaPage.pl.positionChanged(); } catch (e) { } }
                         }
                         GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
-                        // High-contrast scrim prevents bright windows behind the glass from washing out text (WCAG AA).
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 26
-                            color: ccPal.dark ? Qt.rgba(0.08, 0.08, 0.10, 0.80) : Qt.rgba(0.96, 0.96, 0.98, 0.86)
-                            border.width: 1
-                            border.color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
-                        }
                         MacParts.CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
                         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
                         Column {

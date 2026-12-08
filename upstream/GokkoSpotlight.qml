@@ -1117,6 +1117,14 @@ Scope {
                         property real rimTint: 1
                         property real ringW: 0.9
                     }
+                    Rectangle {
+                        visible: root.panelDarkMode
+                        anchors.fill: parent
+                        radius: sg.cornerR
+                        color: Qt.rgba(0.08, 0.08, 0.10, 0.78)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.11)
+                    }
                     MacParts.MenuBorder {
                         amount: 0.5; anchors.fill: parent; cornerR: sg.cornerR
                         dark: root.panelDarkMode; tint: panelPal.borderTint
