@@ -3,3 +3,6 @@
 *.pyc
 __pycache__/
 .DS_Store
+lockscreen/macos-tahoe-sddm/fonts/SF-Pro-*.otf
+lockscreen/macos-tahoe-sddm/wallpaper.jpg
+lockscreen/macos-tahoe-sddm/avatar.png

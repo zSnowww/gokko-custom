@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=macOS Tahoe SDDM
+Description=1:1 macOS Sequoia / Tahoe SDDM Login Screen with Liquid Glass clock, avatar & frosted password pill
+Author=zsnow
+License=MIT
+Type=sddm-theme
+Version=1.0.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6
