@@ -765,8 +765,8 @@ Scope {
     Timer {
         id: spFocusTimer; interval: 40
         onTriggered: {
-            if (root.spMode === "apps" && appsLoader.item) appsLoader.item.queryInput.forceActiveFocus();
-            else if (root.spMode === "emoji" && emojiLoader.item) emojiLoader.item.queryInput.forceActiveFocus();
+            if (root.spMode === "apps" && appsLoader.item && appsLoader.item.queryInput) appsLoader.item.queryInput.forceActiveFocus();
+            else if (root.spMode === "emoji" && emojiLoader.item && emojiLoader.item.queryInput) emojiLoader.item.queryInput.forceActiveFocus();
             else if (root.spMode === "clip") clipInput.forceActiveFocus();
             else spInput.forceActiveFocus();
         }
@@ -778,8 +778,8 @@ Scope {
         spMode = mode || "home";
         spQuery = ""; spPaintQuery = ""; spSel = 0; armed = ""; spHoverLabel = "";
         spInput.text = ""; clipInput.text = "";
-        if (appsLoader.item) appsLoader.item.queryInput.text = "";
-        if (emojiLoader.item) emojiLoader.item.queryInput.text = "";
+        if (appsLoader.item && appsLoader.item.queryInput) appsLoader.item.queryInput.text = "";
+        if (emojiLoader.item && emojiLoader.item.queryInput) emojiLoader.item.queryInput.text = "";
         updateFileSearch("");
         if (!devScanProc.running) devScanProc.running = true;
         refreshPorts();
@@ -790,8 +790,8 @@ Scope {
     function setMode(m) {
         spMode = m; spQuery = ""; spPaintQuery = ""; spSel = 0; armed = ""; spHoverLabel = "";
         spInput.text = ""; clipInput.text = "";
-        if (appsLoader.item) appsLoader.item.queryInput.text = "";
-        if (emojiLoader.item) emojiLoader.item.queryInput.text = "";
+        if (appsLoader.item && appsLoader.item.queryInput) appsLoader.item.queryInput.text = "";
+        if (emojiLoader.item && emojiLoader.item.queryInput) emojiLoader.item.queryInput.text = "";
         if (m === "clip") clipRefresh();
         spFocusTimer.restart();
     }
@@ -1555,6 +1555,7 @@ Scope {
                     active: root.spMode === "emoji"
                     visible: active
                     sourceComponent: Item {
+                        property alias queryInput: emp.queryInput
                         height: emp.height
                         SpotGlass { anchors.fill: parent; cornerR: 32; shadowAmt: 0.22 }
                         MacParts.SpotEmojiPanel {
@@ -1563,7 +1564,7 @@ Scope {
                             accent: root.accent; borderColor: panelPal.borderTint
                             dark: root.panelDarkMode; emojiFont: root.emojiFont; clipAutoPaste: root.clipAutoPaste
                         }
-                        Component.onCompleted: Qt.callLater(function () { emp.queryInput.forceActiveFocus(); })
+                        Component.onCompleted: Qt.callLater(function () { if (emp.queryInput) emp.queryInput.forceActiveFocus(); })
                     }
                 }
                 Loader {
@@ -1572,13 +1573,14 @@ Scope {
                     active: root.spMode === "apps"
                     visible: active
                     sourceComponent: Item {
+                        property alias queryInput: ap.queryInput
                         height: ap.height
                         SpotGlass { anchors.fill: parent; cornerR: 32; shadowAmt: 0.22 }
                         MacParts.SpotAppsPanel {
                             id: ap; width: parent.width
                             host: root; pal: panelPal; accent: root.accent
                         }
-                        Component.onCompleted: Qt.callLater(function () { ap.queryInput.forceActiveFocus(); })
+                        Component.onCompleted: Qt.callLater(function () { if (ap.queryInput) ap.queryInput.forceActiveFocus(); })
                     }
                 }
             }
