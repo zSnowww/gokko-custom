@@ -2564,11 +2564,16 @@ Scope {
     function playerKey(p) {
         return p ? String(p.dbusName || p.identity || p.desktopEntry || "") : "";
     }
+    function isIgnoredMediaPlayer(p) {
+        if (!p) return true;
+        var blob = (String(p.dbusName || "") + " " + String(p.identity || "") + " " + String(p.desktopEntry || "") + " " + String(p.trackTitle || "")).toLowerCase();
+        return /whatsapp|com\.zsnow\.whatsapp/i.test(blob);
+    }
     readonly property var player: {
         var ps = Mpris.players.values, best = null, bestScore = -1;
         for (var i = 0; i < ps.length; i++) {
             var p = ps[i];
-            if (!p) continue;
+            if (!p || isIgnoredMediaPlayer(p)) continue;
             var k = playerKey(p);
             var hasTrack = (p.trackTitle || "") !== "";
             var paused = p.playbackState === MprisPlaybackState.Paused;
@@ -12403,7 +12408,10 @@ Scope {
                         readonly property real frac: scrubbing ? scrubFrac : (hasLen ? Math.max(0, Math.min(1, pl.position / pl.length)) : 0)
                         readonly property var others: {
                             var ps = Mpris.players.values, out = [];
-                            for (var i = 0; i < ps.length; i++) if (ps[i] && ps[i] !== pl && (ps[i].trackTitle || "") !== "") out.push(ps[i]);
+                            for (var i = 0; i < ps.length; i++) {
+                                if (ps[i] && ps[i] !== pl && !root.isIgnoredMediaPlayer(ps[i]) && (ps[i].trackTitle || "") !== "")
+                                    out.push(ps[i]);
+                            }
                             return out;
                         }
                         function fmt(sec) {
@@ -12411,7 +12419,7 @@ Scope {
                             return m + ":" + (r < 10 ? "0" : "") + r;
                         }
                         width: parent.width
-                        height: mediaCol.height + 24
+                        height: mediaCol.height + 28
                         opacity: shown ? 1 : 0
                         visible: opacity > 0.01
                         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -12421,34 +12429,52 @@ Scope {
                             onTriggered: { try { ccMediaPage.pl.positionChanged(); } catch (e) { } }
                         }
                         GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
+                        // High-contrast scrim prevents bright windows behind the glass from washing out text (WCAG AA).
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 26
+                            color: ccPal.dark ? Qt.rgba(0.08, 0.08, 0.10, 0.80) : Qt.rgba(0.96, 0.96, 0.98, 0.86)
+                            border.width: 1
+                            border.color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
+                        }
                         MacParts.CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
                         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
                         Column {
                             id: mediaCol
-                            x: 12; y: 12
-                            width: parent.width - 24
-                            spacing: 10
+                            z: 3
+                            x: 16; y: 14
+                            width: parent.width - 32
+                            spacing: 12
 
                             // header: back + title + audio output
                             Item {
                                 width: parent.width; height: 32
-                                Item {
-                                    x: 0; width: 30; height: parent.height
+                                Rectangle {
+                                    x: 0; anchors.verticalCenter: parent.verticalCenter
+                                    width: 28; height: 28; radius: 14
+                                    color: backMediaMa.containsMouse ? (ccPal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)) : "transparent"
+                                    Behavior on color { ColorAnimation { duration: 120 } }
                                     Glyph { anchors.centerIn: parent; width: 12; height: 12; kind: "chevL"; color: ccPal.fg }
-                                    MouseArea { anchors.fill: parent; onClicked: ui.ccPage = "" }
+                                    MouseArea {
+                                        id: backMediaMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ui.ccPage = ""
+                                    }
                                 }
                                 Text {
-                                    x: 30; anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 30 - 40; elide: Text.ElideRight
+                                    x: 34; anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 34 - 38; elide: Text.ElideRight
                                     text: ccMediaPage.pl && ccMediaPage.pl.identity ? ccMediaPage.pl.identity : I18n.tr("Now Playing")
                                     color: ccPal.fg
                                     font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 15; font.weight: Font.DemiBold
                                 }
                                 CCBtn {
                                     t: ccPal; gx: ccg
-                                    d: 26
+                                    d: 28
                                     glass: false
-                                    anchors.right: parent.right; anchors.rightMargin: 4
+                                    anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     kind: "speaker"
                                     onClicked: ui.ccPage = "sound"
@@ -12458,7 +12484,7 @@ Scope {
                             // artwork: click opens the app
                             Rectangle {
                                 id: bigArt
-                                width: Math.min(parent.width, 200); height: width
+                                width: Math.min(parent.width, 204); height: width
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 radius: 16
                                 color: ccPal.btnOff
@@ -12494,7 +12520,7 @@ Scope {
                                     radius: bigArt.radius
                                     color: "transparent"
                                     border.width: 1
-                                    border.color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10)
+                                    border.color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10)
                                 }
                                 MouseArea {
                                     id: bigArtMa
@@ -12508,12 +12534,12 @@ Scope {
                             // title / artist / album
                             Column {
                                 width: parent.width
-                                spacing: 1
+                                spacing: 3
                                 Text {
                                     width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                                     text: ccMediaPage.pl && ccMediaPage.pl.trackTitle ? ccMediaPage.pl.trackTitle : I18n.tr("Not Playing")
                                     color: ccMediaPage.pl ? ccPal.fg : ccPal.fg2
-                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 14; font.weight: Font.DemiBold
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 15; font.weight: Font.DemiBold
                                 }
                                 Text {
                                     visible: text !== ""
@@ -12522,30 +12548,41 @@ Scope {
                                         var p = ccMediaPage.pl;
                                         if (!p) return "";
                                         var a = p.trackArtist || "", al = p.trackAlbum || "";
-                                        return a !== "" && al !== "" ? a + " — " + al : (a || al);
+                                        return a !== "" && al !== "" ? a + " · " + al : (a || al);
                                     }
-                                    color: ccPal.fg2; font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 12
+                                    color: ccPal.dark ? "#d4d4dc" : ccPal.fg2
+                                    font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 12.5
                                 }
                             }
 
                             // scrubber (drag or click to seek)
                             Item {
-                                width: parent.width; height: 30
+                                width: parent.width; height: 32
                                 opacity: ccMediaPage.hasLen ? 1 : 0.4
                                 Rectangle {
-                                    y: 6; width: parent.width
-                                    height: scrubMa.pressed ? 8 : 5; radius: height / 2
+                                    id: scrubTrack
+                                    y: 7; width: parent.width
+                                    height: (scrubMa.pressed || scrubMa.containsMouse) ? 7 : 5; radius: height / 2
                                     Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                                     color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.16)
                                     Rectangle {
                                         width: parent.width * ccMediaPage.frac; height: parent.height; radius: parent.radius
-                                        color: ccPal.fg; opacity: 0.85
+                                        color: ccPal.fg; opacity: 0.92
                                     }
+                                }
+                                Rectangle {
+                                    width: 12; height: 12; radius: 6
+                                    x: Math.max(0, Math.min(parent.width - width, parent.width * ccMediaPage.frac - width / 2))
+                                    y: scrubTrack.y + scrubTrack.height / 2 - height / 2
+                                    color: ccPal.fg
+                                    opacity: (scrubMa.containsMouse || scrubMa.pressed) && ccMediaPage.hasLen ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 120 } }
                                 }
                                 MouseArea {
                                     id: scrubMa
                                     anchors.left: parent.left; anchors.right: parent.right
-                                    y: -2; height: 20
+                                    y: -2; height: 22
+                                    hoverEnabled: true
                                     enabled: ccMediaPage.hasLen && ccMediaPage.pl.canSeek
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     preventStealing: true
@@ -12560,14 +12597,16 @@ Scope {
                                     onCanceled: ccMediaPage.scrubbing = false
                                 }
                                 Text {
-                                    y: 16
+                                    y: 18
                                     text: ccMediaPage.hasLen ? ccMediaPage.fmt(ccMediaPage.frac * ccMediaPage.pl.length) : "-:--"
-                                    color: ccPal.fg2; font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 10; font.weight: Font.DemiBold
+                                    color: ccPal.dark ? "#c8c8d0" : ccPal.fg2
+                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10.5; font.weight: Font.Medium
                                 }
                                 Text {
-                                    y: 16; anchors.right: parent.right
+                                    y: 18; anchors.right: parent.right
                                     text: ccMediaPage.hasLen ? "-" + ccMediaPage.fmt(Math.max(0, ccMediaPage.pl.length * (1 - ccMediaPage.frac))) : "--:--"
-                                    color: ccPal.fg2; font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 10; font.weight: Font.DemiBold
+                                    color: ccPal.dark ? "#c8c8d0" : ccPal.fg2
+                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10.5; font.weight: Font.Medium
                                 }
                             }
 
@@ -12578,21 +12617,27 @@ Scope {
                                 opacity: ccMediaPage.pl ? 1 : 0.4
                                 Repeater {
                                     model: ["prev", "play", "next"]
-                                    delegate: Item {
+                                    delegate: Rectangle {
                                         id: mbtn
                                         required property string modelData
-                                        width: 44; height: 40
+                                        width: 44; height: 44; radius: 22
+                                        color: mbma.containsMouse
+                                            ? (ccPal.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.09))
+                                            : "transparent"
+                                        Behavior on color { ColorAnimation { duration: 120 } }
                                         Glyph {
                                             anchors.centerIn: parent
-                                            width: mbtn.modelData === "play" ? 36 : 30; height: width
+                                            width: mbtn.modelData === "play" ? 28 : 22; height: width
                                             kind: mbtn.modelData === "play" ? (ccMediaPage.pl && ccMediaPage.pl.isPlaying ? "pause" : "play") : mbtn.modelData
                                             color: ccPal.fg
                                             scale: mbma.pressed ? 0.88 : 1
-                                            Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutBack; easing.overshoot: 3.2 } }
+                                            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
                                         }
                                         MouseArea {
                                             id: mbma
                                             anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                             enabled: !!ccMediaPage.pl
                                             onClicked: {
                                                 var p = ccMediaPage.pl, k = root.playerKey(p);
